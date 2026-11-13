@@ -4,8 +4,8 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "start": "pnpm exec expo start --offline",
-    "dev": "pnpm exec expo start --offline --port 8081",
+    "start": "expo start --offline",
+    "dev": "expo start --offline --port 8081",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
@@ -55,13 +55,7 @@
   },
   "dependencies": {
     "@react-native-community/netinfo": "^11.4.1",
-    "@supabase/auth-js": "file:C:/Users/PC/.gemini/antigravity/brain/97fb58ab-516d-4e91-831a-c2ca179c1fa4/scratch/pkgs/auth-js-2.119.0.tgz",
-    "@supabase/functions-js": "file:C:/Users/PC/.gemini/antigravity/brain/97fb58ab-516d-4e91-831a-c2ca179c1fa4/scratch/pkgs/functions-js-2.119.0.tgz",
-    "@supabase/node-fetch": "file:C:/Users/PC/.gemini/antigravity/brain/97fb58ab-516d-4e91-831a-c2ca179c1fa4/scratch/pkgs/node-fetch-2.6.13.tgz",
-    "@supabase/postgrest-js": "file:C:/Users/PC/.gemini/antigravity/brain/97fb58ab-516d-4e91-831a-c2ca179c1fa4/scratch/pkgs/postgrest-js-2.119.0.tgz",
-    "@supabase/realtime-js": "file:C:/Users/PC/.gemini/antigravity/brain/97fb58ab-516d-4e91-831a-c2ca179c1fa4/scratch/pkgs/realtime-js-2.119.0.tgz",
-    "@supabase/storage-js": "file:C:/Users/PC/.gemini/antigravity/brain/97fb58ab-516d-4e91-831a-c2ca179c1fa4/scratch/pkgs/storage-js-2.119.0.tgz",
-    "@supabase/supabase-js": "file:C:/Users/PC/.gemini/antigravity/brain/97fb58ab-516d-4e91-831a-c2ca179c1fa4/scratch/pkgs/supabase-js-2.119.0.tgz",
+    "@supabase/supabase-js": "^2.119.0",
     "expo-notifications": "^0.32.17"
   }
 }
