@@ -9,6 +9,7 @@ import React, {
 } from "react";
 
 import { Category } from "@/data/questions";
+import { supabase } from "@/lib/supabase";
 
 export interface LeaderboardEntry {
   id: string;
@@ -19,7 +20,7 @@ export interface LeaderboardEntry {
   date: string;
   timeMs: number;
   /** True when this entry was recorded while offline and hasn't been
-   *  confirmed by the server yet.  Cleared on the next sync. */
+   *  confirmed by Supabase yet. Cleared on the next sync. */
   pendingSync?: boolean;
   /** Whether questions came from the offline question bank. */
   offlineMode?: boolean;
@@ -53,7 +54,7 @@ interface GameContextValue {
     total: number
   ) => Promise<void>;
   hasDailyBeenPlayed: (date: string) => boolean;
-  /** Number of entries waiting to be synced to the server. */
+  /** Number of entries waiting to be synced to Supabase. */
   pendingSyncCount: number;
   /** Call this when the network comes back online. */
   flushSyncQueue: () => Promise<void>;
@@ -65,6 +66,40 @@ const LEADERBOARD_KEY = "naija_trivia_leaderboard";
 const DAILY_KEY = "naija_trivia_daily";
 
 const DEFAULT_DAILY: DailyState = { streak: 0, longestStreak: 0, history: [] };
+
+/** Push entries directly to Supabase `scores` table. Returns true on success. */
+async function pushScoresToSupabase(
+  entries: LeaderboardEntry[]
+): Promise<boolean> {
+  if (entries.length === 0) return true;
+
+  try {
+    // Get current user id and profile (null = anonymous / guest)
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const userName =
+      (user?.user_metadata?.name as string | undefined) ??
+      user?.email?.split("@")[0] ??
+      "Player";
+
+    const rows = entries.map((e) => ({
+      user_id: user?.id ?? null,
+      user_name: userName,
+      category: e.category,
+      score: e.score,
+      total_questions: e.totalQuestions,
+      streak: e.streak,
+      time_ms: e.timeMs,
+    }));
+
+    const { error } = await supabase.from("scores").insert(rows);
+    return !error;
+  } catch {
+    return false;
+  }
+}
 
 export function GameProvider({ children }: { children: React.ReactNode }) {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
@@ -83,10 +118,16 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         try {
           const parsed = JSON.parse(lbPair[1]) as LeaderboardEntry[];
           setLeaderboard(parsed);
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
       if (dailyPair[1]) {
-        try { setDaily(JSON.parse(dailyPair[1])); } catch { /* ignore */ }
+        try {
+          setDaily(JSON.parse(dailyPair[1]));
+        } catch {
+          /* ignore */
+        }
       }
     });
   }, []);
@@ -98,12 +139,23 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       entry: Omit<LeaderboardEntry, "id">,
       options?: { offline?: boolean }
     ) => {
+      const isOffline = options?.offline ?? false;
+      let synced = false;
+
+      // Try immediate sync to Supabase if device is online
+      if (!isOffline) {
+        synced = await pushScoresToSupabase([
+          { ...entry, id: "" } as LeaderboardEntry,
+        ]);
+      }
+
       const newEntry: LeaderboardEntry = {
         ...entry,
         id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
-        pendingSync: options?.offline ?? false,
-        offlineMode: entry.offlineMode ?? options?.offline ?? false,
+        pendingSync: !synced,
+        offlineMode: entry.offlineMode ?? isOffline,
       };
+
       const updated = [newEntry, ...leaderboardRef.current].slice(0, 50);
       setLeaderboard(updated);
       leaderboardRef.current = updated;
@@ -147,10 +199,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         d.setDate(d.getDate() - i);
         const ds = d.toISOString().split("T")[0];
         const found = updatedHistory.find((r) => r.date === ds && r.completed);
-        if (found) { streak++; } else { break; }
+        if (found) {
+          streak++;
+        } else {
+          break;
+        }
       }
       const longestStreak = Math.max(streak, daily.longestStreak);
-      const updated: DailyState = { streak, longestStreak, history: updatedHistory };
+      const updated: DailyState = {
+        streak,
+        longestStreak,
+        history: updatedHistory,
+      };
       setDaily(updated);
       await AsyncStorage.setItem(DAILY_KEY, JSON.stringify(updated));
     },
@@ -159,21 +219,21 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   /**
    * Called when network comes back online.
-   * Right now it just marks all pending entries as synced locally.
-   * Swap in a real API call here when the server exposes a /api/sync endpoint.
+   * Flushes any pending local entries to Supabase.
    */
   const flushSyncQueue = useCallback(async () => {
     const pending = leaderboardRef.current.filter((e) => e.pendingSync);
     if (pending.length === 0) return;
 
-    // TODO: POST pending to /api/sync when the endpoint exists.
-    // For now, optimistically mark them as synced.
-    const cleared = leaderboardRef.current.map((e) =>
-      e.pendingSync ? { ...e, pendingSync: false } : e
-    );
-    setLeaderboard(cleared);
-    leaderboardRef.current = cleared;
-    await AsyncStorage.setItem(LEADERBOARD_KEY, JSON.stringify(cleared));
+    const ok = await pushScoresToSupabase(pending);
+    if (ok) {
+      const cleared = leaderboardRef.current.map((e) =>
+        e.pendingSync ? { ...e, pendingSync: false } : e
+      );
+      setLeaderboard(cleared);
+      leaderboardRef.current = cleared;
+      await AsyncStorage.setItem(LEADERBOARD_KEY, JSON.stringify(cleared));
+    }
   }, []);
 
   return (

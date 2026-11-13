@@ -1,8 +1,5 @@
 packages:
-  - artifacts/*
-  - lib/*
-  - lib/integrations/*
-  - scripts
+  - artifacts/naija-trivia
 
 allowBuilds:
   esbuild: false
