@@ -1,13 +1,15 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -17,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useGame } from "@/context/GameContext";
 import { CATEGORIES, Category } from "@/data/questions";
 import { useColors } from "@/hooks/useColors";
+import soundEffects from "@/services/SoundEffects";
 
 export default function ResultsScreen() {
   const params = useLocalSearchParams<{
@@ -41,6 +44,9 @@ export default function ResultsScreen() {
   const timeMs = parseInt(params.timeMs ?? "0", 10);
   const percentage = Math.round((score / totalQuestions) * 100);
 
+  // Animated Counting Score
+  const [displayScore, setDisplayScore] = useState(0);
+
   const scaleAnim = useRef(new Animated.Value(0.7)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
@@ -49,14 +55,32 @@ export default function ResultsScreen() {
       saved.current = true;
       addEntry({ category, score, totalQuestions, streak, date: new Date().toISOString(), timeMs });
     }
+
     Animated.parallel([
       Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true, tension: 70, friction: 8 }),
       Animated.timing(fadeAnim, { toValue: 1, duration: 450, useNativeDriver: true }),
     ]).start();
 
+    // Sound effect & haptics based on performance
     if (percentage >= 70) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      soundEffects.playStreakFanfare();
+    } else {
+      soundEffects.playTalkingDrum(1);
     }
+
+    // Number roll-up effect
+    let count = 0;
+    const interval = setInterval(() => {
+      count += 1;
+      if (count <= score) {
+        setDisplayScore(count);
+        soundEffects.playTick();
+      } else {
+        clearInterval(interval);
+      }
+    }, 70);
+
+    return () => clearInterval(interval);
   }, []);
 
   const info = CATEGORIES[category] ?? CATEGORIES.history;
@@ -66,37 +90,49 @@ export default function ResultsScreen() {
 
   const grade =
     percentage === 100
-      ? { title: "Oga At The Top! 🏆", subtitle: "Flawless score! Pure Naija genius.", color: "#F59E0B" }
+      ? { title: "Oga At The Top! 👑", subtitle: "Flawless score! Pure Naija genius.", color: "#F59E0B" }
       : percentage >= 80
       ? { title: "Naija Whiz! ⭐", subtitle: "Superb mastery of Nigerian trivia!", color: colors.primary }
       : percentage >= 60
       ? { title: "Sharp Guy! 👍", subtitle: "Solid performance, well done!", color: colors.accent }
       : percentage >= 40
       ? { title: "Keep Learning! 📚", subtitle: "Good effort! Practice makes master.", color: "#8B5CF6" }
-      : { title: "No Shaking! 🔄", subtitle: "Every master started as a novice.", color: colors.wrong };
+      : { title: "No Shaking! 🔄", subtitle: "Every champion started as a beginner.", color: colors.wrong };
+
+  const handleShare = async () => {
+    try {
+      soundEffects.playPowerup();
+      await Share.share({
+        message: `🇳🇬 Naija Quiz Whiz: I just scored ${score}/${totalQuestions} (${percentage}%) in the ${info.label} trivia challenge with a ${streak}x streak! Can you beat my score?`,
+      });
+    } catch (e) {}
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad + 16, paddingBottom: botPad + 24 },
+          { paddingTop: topPad + 12, paddingBottom: botPad + 24 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Category Pill */}
-        <Animated.View
-          style={[
-            styles.catBadge,
-            {
-              backgroundColor: info.color + "18",
-              borderColor: info.color + "40",
-              opacity: fadeAnim,
-            },
-          ]}
-        >
-          <Feather name={info.icon as any} size={14} color={info.color} />
-          <Text style={[styles.catBadgeText, { color: info.color }]}>{info.label} Quiz</Text>
+        {/* Thematic Banner Header */}
+        <Animated.View style={[styles.heroBannerWrap, { opacity: fadeAnim }]}>
+          <Image
+            source={info.banner}
+            style={styles.heroBannerImage}
+            contentFit="cover"
+            transition={300}
+          />
+          <LinearGradient
+            colors={["transparent", "rgba(0,0,0,0.6)", "rgba(0,0,0,0.9)"]}
+            style={styles.heroBannerGradient}
+          />
+          <View style={[styles.catBadge, { backgroundColor: info.color }]}>
+            <Feather name={info.icon as any} size={13} color="#FFFFFF" />
+            <Text style={styles.catBadgeText}>{info.label.toUpperCase()} QUIZ COMPLETED</Text>
+          </View>
         </Animated.View>
 
         {/* Circular Score Hero */}
@@ -110,7 +146,7 @@ export default function ResultsScreen() {
             },
           ]}
         >
-          <Text style={[styles.scoreMain, { color: colors.foreground }]}>{score}</Text>
+          <Text style={[styles.scoreMain, { color: colors.foreground }]}>{displayScore}</Text>
           <Text style={[styles.scoreDenom, { color: colors.mutedForeground }]}>out of {totalQuestions}</Text>
           <View style={[styles.percentPill, { backgroundColor: grade.color + "20" }]}>
             <Text style={[styles.percentText, { color: grade.color }]}>{percentage}%</Text>
@@ -121,6 +157,28 @@ export default function ResultsScreen() {
         <Animated.View style={[styles.gradeHeader, { opacity: fadeAnim }]}>
           <Text style={[styles.gradeTitle, { color: colors.foreground }]}>{grade.title}</Text>
           <Text style={[styles.gradeSubtitle, { color: colors.mutedForeground }]}>{grade.subtitle}</Text>
+        </Animated.View>
+
+        {/* Gaming Achievements Unlocked */}
+        <Animated.View style={[styles.medalsRow, { opacity: fadeAnim }]}>
+          {streak >= 3 && (
+            <View style={[styles.medalPill, { backgroundColor: colors.accentLight }]}>
+              <MaterialCommunityIcons name="fire" size={15} color="#F59E0B" />
+              <Text style={[styles.medalText, { color: "#F59E0B" }]}>Streak Master</Text>
+            </View>
+          )}
+          {percentage >= 80 && (
+            <View style={[styles.medalPill, { backgroundColor: colors.primaryLight }]}>
+              <Feather name="target" size={14} color={colors.primary} />
+              <Text style={[styles.medalText, { color: colors.primary }]}>Sharpshooter</Text>
+            </View>
+          )}
+          {timeSec < 60 && (
+            <View style={[styles.medalPill, { backgroundColor: "#8B5CF620" }]}>
+              <Feather name="zap" size={14} color="#8B5CF6" />
+              <Text style={[styles.medalText, { color: "#8B5CF6" }]}>Speed Demon</Text>
+            </View>
+          )}
         </Animated.View>
 
         {/* 2x2 Performance Matrix */}
@@ -134,7 +192,7 @@ export default function ResultsScreen() {
           </View>
 
           <View style={[styles.statBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[styles.statIconWrap, { backgroundColor: colors.accent + "18" }]}>
+            <View style={[styles.statIconWrap, { backgroundColor: colors.accentLight }]}>
               <Feather name="clock" size={18} color={colors.accent} />
             </View>
             <Text style={[styles.statBoxValue, { color: colors.foreground }]}>{timeSec}s</Text>
@@ -142,7 +200,7 @@ export default function ResultsScreen() {
           </View>
 
           <View style={[styles.statBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[styles.statIconWrap, { backgroundColor: colors.correct + "18" }]}>
+            <View style={[styles.statIconWrap, { backgroundColor: colors.correctLight }]}>
               <Feather name="check" size={18} color={colors.correct} />
             </View>
             <Text style={[styles.statBoxValue, { color: colors.correct }]}>{score}</Text>
@@ -150,7 +208,7 @@ export default function ResultsScreen() {
           </View>
 
           <View style={[styles.statBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[styles.statIconWrap, { backgroundColor: colors.wrong + "18" }]}>
+            <View style={[styles.statIconWrap, { backgroundColor: colors.wrongLight }]}>
               <Feather name="x" size={18} color={colors.wrong} />
             </View>
             <Text style={[styles.statBoxValue, { color: colors.wrong }]}>{totalQuestions - score}</Text>
@@ -158,11 +216,11 @@ export default function ResultsScreen() {
           </View>
         </Animated.View>
 
-        {/* Primary Action: Play Again */}
+        {/* Primary Action Buttons */}
         <Animated.View style={[styles.actions, { opacity: fadeAnim }]}>
           <Pressable
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              soundEffects.playTalkingDrum(1.1);
               router.replace({ pathname: "/quiz", params: { category } });
             }}
           >
@@ -177,10 +235,18 @@ export default function ResultsScreen() {
             </LinearGradient>
           </Pressable>
 
+          <Pressable
+            onPress={handleShare}
+            style={[styles.shareBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <Feather name="share-2" size={18} color={colors.primary} />
+            <Text style={[styles.shareBtnText, { color: colors.primary }]}>Share Score</Text>
+          </Pressable>
+
           <View style={styles.secondaryActionRow}>
             <Pressable
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                soundEffects.playTick();
                 router.push("/leaderboard");
               }}
               style={[
@@ -194,7 +260,7 @@ export default function ResultsScreen() {
 
             <Pressable
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                soundEffects.playTick();
                 router.replace("/");
               }}
               style={[
@@ -223,19 +289,42 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     alignItems: "center",
   },
+  heroBannerWrap: {
+    width: "100%",
+    height: 120,
+    borderRadius: 18,
+    overflow: "hidden",
+    marginBottom: 20,
+    position: "relative",
+    backgroundColor: "#1E293B",
+  },
+  heroBannerImage: {
+    width: "100%",
+    height: "100%",
+  },
+  heroBannerGradient: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+  },
   catBadge: {
+    position: "absolute",
+    bottom: 12,
+    left: 14,
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     gap: 6,
-    marginBottom: 24,
   },
   catBadgeText: {
-    fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.6,
   },
   scoreCircle: {
     width: 154,
@@ -244,11 +333,11 @@ const styles = StyleSheet.create({
     borderWidth: 6,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 20,
+    marginBottom: 18,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.08,
-    shadowRadius: 12,
+    shadowRadius: 14,
     elevation: 4,
   },
   scoreMain: {
@@ -259,60 +348,79 @@ const styles = StyleSheet.create({
   scoreDenom: {
     fontSize: 13,
     fontFamily: "Inter_500Medium",
-    marginTop: -2,
+    marginBottom: 4,
   },
   percentPill: {
     paddingHorizontal: 10,
     paddingVertical: 2,
-    borderRadius: 12,
-    marginTop: 6,
+    borderRadius: 10,
   },
   percentText: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: "Inter_700Bold",
   },
   gradeHeader: {
     alignItems: "center",
-    marginBottom: 26,
+    marginBottom: 14,
   },
   gradeTitle: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
-    letterSpacing: -0.4,
+    letterSpacing: -0.5,
     marginBottom: 4,
+    textAlign: "center",
   },
   gradeSubtitle: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
     textAlign: "center",
+    maxWidth: 320,
   },
-
-  /* Stats Grid */
+  medalsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 8,
+    marginBottom: 20,
+  },
+  medalPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+  },
+  medalText: {
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+  },
   statsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 12,
-    marginBottom: 28,
     width: "100%",
+    marginBottom: 24,
   },
   statBox: {
     flex: 1,
-    minWidth: "46%",
+    minWidth: "45%",
     borderRadius: 18,
     borderWidth: 1,
     padding: 16,
     alignItems: "center",
-    gap: 6,
+    gap: 4,
   },
   statIconWrap: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: 2,
   },
   statBoxValue: {
-    fontSize: 20,
+    fontSize: 22,
     fontFamily: "Inter_700Bold",
   },
   statBoxLabel: {
@@ -321,8 +429,6 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
-
-  /* Action Buttons */
   actions: {
     width: "100%",
     gap: 12,
@@ -338,13 +444,25 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 10,
-    elevation: 4,
+    elevation: 3,
   },
   primaryBtnText: {
+    color: "#FFFFFF",
     fontSize: 16,
     fontFamily: "Inter_700Bold",
-    color: "#FFFFFF",
-    letterSpacing: 0.3,
+  },
+  shareBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingVertical: 14,
+    gap: 8,
+  },
+  shareBtnText: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
   },
   secondaryActionRow: {
     flexDirection: "row",

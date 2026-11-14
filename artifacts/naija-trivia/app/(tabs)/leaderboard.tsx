@@ -17,18 +17,72 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LeaderboardEntry, useGame } from "@/context/GameContext";
 import { CATEGORIES, Category } from "@/data/questions";
 import { useColors } from "@/hooks/useColors";
+import soundEffects from "@/services/SoundEffects";
 
 const ALL = "all" as const;
 type Filter = Category | typeof ALL;
 
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: ALL, label: "All" },
+  { key: ALL, label: "All Modes" },
   { key: "history", label: "History" },
   { key: "geography", label: "Geography" },
   { key: "current-affairs", label: "Affairs" },
 ];
 
 const TAB_BAR_H = Platform.OS === "ios" ? 88 : 68;
+
+function PodiumView({ entries }: { entries: LeaderboardEntry[] }) {
+  const colors = useColors();
+  if (entries.length < 3) return null;
+
+  const first = entries[0];
+  const second = entries[1];
+  const third = entries[2];
+
+  return (
+    <View style={[styles.podiumContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <Text style={[styles.podiumTitle, { color: colors.mutedForeground }]}>TOP SCHOLARS</Text>
+      <View style={styles.podiumRow}>
+        {/* 2nd Place */}
+        <View style={styles.podiumCol}>
+          <View style={[styles.podiumAvatar, { borderColor: "#94A3B8" }]}>
+            <Text style={[styles.podiumRankText, { color: "#94A3B8" }]}>2</Text>
+          </View>
+          <Text style={[styles.podiumScore, { color: colors.foreground }]}>{second.score} pts</Text>
+          <Text style={[styles.podiumCat, { color: colors.mutedForeground }]}>
+            {CATEGORIES[second.category]?.label ?? "Quiz"}
+          </Text>
+          <View style={[styles.podiumPillar, { height: 60, backgroundColor: "#94A3B830" }]} />
+        </View>
+
+        {/* 1st Place (Center & Elevated) */}
+        <View style={styles.podiumCol}>
+          <MaterialCommunityIcons name="crown" size={24} color="#F59E0B" style={{ marginBottom: -4 }} />
+          <View style={[styles.podiumAvatar, { borderColor: "#F59E0B", width: 52, height: 52, borderRadius: 26 }]}>
+            <Text style={[styles.podiumRankText, { color: "#F59E0B", fontSize: 18 }]}>1</Text>
+          </View>
+          <Text style={[styles.podiumScore, { color: colors.foreground, fontSize: 15 }]}>{first.score} pts</Text>
+          <Text style={[styles.podiumCat, { color: colors.mutedForeground }]}>
+            {CATEGORIES[first.category]?.label ?? "Quiz"}
+          </Text>
+          <View style={[styles.podiumPillar, { height: 80, backgroundColor: "#F59E0B30" }]} />
+        </View>
+
+        {/* 3rd Place */}
+        <View style={styles.podiumCol}>
+          <View style={[styles.podiumAvatar, { borderColor: "#D97706" }]}>
+            <Text style={[styles.podiumRankText, { color: "#D97706" }]}>3</Text>
+          </View>
+          <Text style={[styles.podiumScore, { color: colors.foreground }]}>{third.score} pts</Text>
+          <Text style={[styles.podiumCat, { color: colors.mutedForeground }]}>
+            {CATEGORIES[third.category]?.label ?? "Quiz"}
+          </Text>
+          <View style={[styles.podiumPillar, { height: 44, backgroundColor: "#D9770630" }]} />
+        </View>
+      </View>
+    </View>
+  );
+}
 
 function EntryRow({ entry, rank }: { entry: LeaderboardEntry; rank: number }) {
   const colors = useColors();
@@ -49,7 +103,7 @@ function EntryRow({ entry, rank }: { entry: LeaderboardEntry; rank: number }) {
         styles.entryRow,
         {
           backgroundColor: colors.card,
-          borderColor: isPodium ? rankColor + "35" : colors.border,
+          borderColor: isPodium ? rankColor + "40" : colors.border,
           borderLeftColor: info.color,
         },
       ]}
@@ -76,7 +130,7 @@ function EntryRow({ entry, rank }: { entry: LeaderboardEntry; rank: number }) {
             <Text style={[styles.entryScore, { color: colors.foreground }]}>
               {entry.score}/{entry.totalQuestions}
             </Text>
-            <View style={[styles.pctBadge, { backgroundColor: percentage >= 70 ? colors.primary + "18" : colors.muted }]}>
+            <View style={[styles.pctBadge, { backgroundColor: percentage >= 70 ? colors.primaryLight : colors.muted }]}>
               <Text
                 style={[
                   styles.entryPercent,
@@ -89,7 +143,7 @@ function EntryRow({ entry, rank }: { entry: LeaderboardEntry; rank: number }) {
           </View>
 
           {entry.streak >= 3 && (
-            <View style={[styles.entryStreak, { backgroundColor: "#F59E0B18" }]}>
+            <View style={[styles.entryStreak, { backgroundColor: colors.accentLight }]}>
               <MaterialCommunityIcons name="fire" size={12} color="#F59E0B" />
               <Text style={[styles.entryStreakText, { color: "#F59E0B" }]}>{entry.streak}x</Text>
             </View>
@@ -119,7 +173,7 @@ export default function LeaderboardScreen() {
         text: "Clear All",
         style: "destructive",
         onPress: () => {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          soundEffects.playWrong();
           clearLeaderboard();
         },
       },
@@ -133,7 +187,7 @@ export default function LeaderboardScreen() {
         <View>
           <Text style={[styles.headerTitle, { color: colors.foreground }]}>Leaderboard</Text>
           <Text style={[styles.headerSubtitle, { color: colors.mutedForeground }]}>
-            Your highest scores & accomplishments
+            High scores & scholar rankings
           </Text>
         </View>
         {leaderboard.length > 0 && (
@@ -155,7 +209,7 @@ export default function LeaderboardScreen() {
             <Pressable
               key={f.key}
               onPress={() => {
-                Haptics.selectionAsync();
+                soundEffects.playTick();
                 setFilter(f.key);
               }}
               style={[
@@ -185,6 +239,7 @@ export default function LeaderboardScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.listContent, { paddingBottom: botPad + 16 }]}
         showsVerticalScrollIndicator={false}
+        ListHeaderComponent={filtered.length >= 3 ? <PodiumView entries={filtered} /> : undefined}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <View style={[styles.emptyIconWrap, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -220,23 +275,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingBottom: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerTitle: {
-    fontSize: 26,
+    fontSize: 22,
     fontFamily: "Inter_700Bold",
-    letterSpacing: -0.4,
   },
   headerSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Inter_400Regular",
     marginTop: 2,
   },
   trashBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -244,23 +298,14 @@ const styles = StyleSheet.create({
   filterRow: {
     flexDirection: "row",
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingVertical: 12,
     gap: 8,
-    maxWidth: 640,
-    width: "100%",
-    alignSelf: "center",
   },
   filterTab: {
-    flex: 1,
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
     borderWidth: 1,
-    paddingVertical: 8,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
   },
   filterText: {
     fontSize: 12,
@@ -268,77 +313,81 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 20,
-    gap: 12,
     maxWidth: 640,
     width: "100%",
     alignSelf: "center",
   },
-  emptyState: {
-    alignItems: "center",
-    paddingVertical: 60,
-    gap: 10,
-  },
-  emptyIconWrap: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
+  podiumContainer: {
+    borderRadius: 20,
     borderWidth: 1,
+    padding: 16,
+    marginBottom: 16,
+    alignItems: "center",
+  },
+  podiumTitle: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1,
+    marginBottom: 12,
+  },
+  podiumRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "center",
+    gap: 24,
+    width: "100%",
+  },
+  podiumCol: {
+    alignItems: "center",
+    flex: 1,
+  },
+  podiumAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 6,
   },
-  emptyTitle: {
-    fontSize: 18,
+  podiumRankText: {
+    fontSize: 15,
     fontFamily: "Inter_700Bold",
   },
-  emptyDesc: {
+  podiumScore: {
     fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    textAlign: "center",
-    maxWidth: 280,
-    lineHeight: 18,
-  },
-  playBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderRadius: 16,
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    marginTop: 12,
-    shadowColor: "#008751",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  playBtnText: {
-    color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
-    fontSize: 14,
   },
-
-  /* Entry Row */
+  podiumCat: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    marginBottom: 6,
+  },
+  podiumPillar: {
+    width: "100%",
+    borderRadius: 8,
+  },
   entryRow: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
-    borderLeftWidth: 5,
+    borderLeftWidth: 4,
     padding: 14,
-    gap: 12,
+    marginBottom: 10,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
+    shadowOpacity: 0.03,
     shadowRadius: 6,
     elevation: 1,
   },
   rankBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
+    marginRight: 12,
   },
   rankText: {
     fontSize: 13,
@@ -350,7 +399,6 @@ const styles = StyleSheet.create({
   entryTop: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
     marginBottom: 6,
   },
   catDot: {
@@ -359,10 +407,11 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
+    marginRight: 6,
   },
   catName: {
-    fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
     flex: 1,
   },
   entryDate: {
@@ -380,17 +429,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   entryScore: {
-    fontSize: 17,
+    fontSize: 15,
     fontFamily: "Inter_700Bold",
   },
   pctBadge: {
     paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   entryPercent: {
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Inter_600SemiBold",
   },
   entryStreak: {
     flexDirection: "row",
@@ -402,6 +451,46 @@ const styles = StyleSheet.create({
   },
   entryStreakText: {
     fontSize: 11,
+    fontFamily: "Inter_700Bold",
+  },
+  emptyState: {
+    alignItems: "center",
+    paddingTop: 60,
+    paddingHorizontal: 20,
+  },
+  emptyIconWrap: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
+    marginBottom: 6,
+  },
+  emptyDesc: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    textAlign: "center",
+    lineHeight: 18,
+    marginBottom: 20,
+    maxWidth: 280,
+  },
+  playBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 16,
+    gap: 8,
+  },
+  playBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
     fontFamily: "Inter_700Bold",
   },
 });

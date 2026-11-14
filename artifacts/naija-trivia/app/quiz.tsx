@@ -1,8 +1,11 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Animated,
   Platform,
   Pressable,
@@ -17,11 +20,90 @@ import { useNetwork } from "@/context/NetworkContext";
 import { getOfflineQuestions } from "@/data/offline-questions";
 import { CATEGORIES, Category, Question, getRandomQuestions } from "@/data/questions";
 import { useColors } from "@/hooks/useColors";
+import soundEffects from "@/services/SoundEffects";
 
 const QUESTION_COUNT = 10;
 const TIMER_SECONDS = 15;
 
 type AnswerState = "unanswered" | "correct" | "wrong";
+
+function AnswerOption({
+  label,
+  text,
+  bg,
+  border,
+  textColor,
+  badgeBg,
+  badgeText,
+  disabled,
+  hidden,
+  onPress,
+  isCorrect,
+  isWrong,
+}: {
+  label: string;
+  text: string;
+  bg: string;
+  border: string;
+  textColor: string;
+  badgeBg: string;
+  badgeText: string;
+  disabled: boolean;
+  hidden: boolean;
+  onPress: () => void;
+  isCorrect: boolean;
+  isWrong: boolean;
+}) {
+  const scale = useRef(new Animated.Value(1)).current;
+
+  if (hidden) {
+    return <View style={styles.hiddenOption} />;
+  }
+
+  return (
+    <Animated.View style={{ transform: [{ scale }], marginBottom: 10 }}>
+      <Pressable
+        onPress={() => {
+          if (!disabled) {
+            Animated.sequence([
+              Animated.timing(scale, { toValue: 0.96, duration: 80, useNativeDriver: true }),
+              Animated.spring(scale, { toValue: 1, useNativeDriver: true, friction: 6 }),
+            ]).start();
+            onPress();
+          }
+        }}
+        disabled={disabled}
+        style={[
+          styles.optionCard,
+          {
+            backgroundColor: bg,
+            borderColor: border,
+            borderWidth: isCorrect || isWrong ? 2 : 1,
+          },
+        ]}
+      >
+        <View style={[styles.optionBadge, { backgroundColor: badgeBg }]}>
+          <Text style={[styles.optionBadgeText, { color: badgeText }]}>
+            {isCorrect ? "✓" : isWrong ? "✕" : label}
+          </Text>
+        </View>
+
+        <Text style={[styles.optionText, { color: textColor }]}>{text}</Text>
+
+        {isCorrect && (
+          <View style={styles.correctIndicator}>
+            <Feather name="check" size={16} color="#FFFFFF" />
+          </View>
+        )}
+        {isWrong && (
+          <View style={styles.wrongIndicator}>
+            <Feather name="x" size={16} color="#FFFFFF" />
+          </View>
+        )}
+      </Pressable>
+    </Animated.View>
+  );
+}
 
 export default function QuizScreen() {
   const { category } = useLocalSearchParams<{ category: Category }>();
@@ -39,6 +121,7 @@ export default function QuizScreen() {
       ? getRandomQuestions(cat, QUESTION_COUNT)
       : getOfflineQuestions(cat)
   );
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [answerState, setAnswerState] = useState<AnswerState>("unanswered");
@@ -47,6 +130,12 @@ export default function QuizScreen() {
   const [maxStreak, setMaxStreak] = useState(0);
   const [timeLeft, setTimeLeft] = useState(TIMER_SECONDS);
   const [startTime] = useState(Date.now());
+  const [soundMuted, setSoundMuted] = useState(soundEffects.getMuted());
+
+  // Gaming Power-ups
+  const [fiftyFiftyUsed, setFiftyFiftyUsed] = useState(false);
+  const [freezeUsed, setFreezeUsed] = useState(false);
+  const [hiddenOptions, setHiddenOptions] = useState<number[]>([]);
 
   const timerAnim = useRef(new Animated.Value(1)).current;
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -55,11 +144,11 @@ export default function QuizScreen() {
   const currentQuestion = questions[currentIndex];
 
   const animateCardIn = useCallback(() => {
-    cardAnim.setValue(30);
+    cardAnim.setValue(24);
     Animated.spring(cardAnim, {
       toValue: 0,
       useNativeDriver: true,
-      tension: 90,
+      tension: 100,
       friction: 12,
     }).start();
   }, [cardAnim]);
@@ -90,10 +179,15 @@ export default function QuizScreen() {
         const newStreak = streak + 1;
         setStreak(newStreak);
         setMaxStreak((ms) => Math.max(ms, newStreak));
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+        if (newStreak >= 3) {
+          soundEffects.playStreakFanfare();
+        } else {
+          soundEffects.playCorrect();
+        }
       } else {
         setStreak(0);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        soundEffects.playWrong();
       }
     },
     [answerState, currentQuestion, stopTimer, streak]
@@ -107,8 +201,8 @@ export default function QuizScreen() {
         pathname: "/results",
         params: {
           category: cat,
-          score: String(score + (answerState === "correct" ? 0 : 0)),
-          finalScore: String(answerState === "correct" ? score : score),
+          score: String(score),
+          finalScore: String(score),
           totalQuestions: String(questions.length),
           streak: String(maxStreak),
           timeMs: String(elapsed),
@@ -120,17 +214,12 @@ export default function QuizScreen() {
       setSelectedIndex(null);
       setAnswerState("unanswered");
       setTimeLeft(TIMER_SECONDS);
+      setHiddenOptions([]);
       timerAnim.setValue(1);
     }
-  }, [currentIndex, questions.length, score, answerState, maxStreak, cat, startTime, timerAnim, isOnline]);
+  }, [currentIndex, questions.length, score, maxStreak, cat, startTime, timerAnim, isOnline]);
 
-  useEffect(() => {
-    if (answerState !== "unanswered") {
-      const t = setTimeout(advanceQuestion, 1400);
-      return () => clearTimeout(t);
-    }
-  }, [answerState, advanceQuestion]);
-
+  // Timer countdown
   useEffect(() => {
     if (answerState !== "unanswered") return;
 
@@ -140,18 +229,62 @@ export default function QuizScreen() {
           handleAnswer(-1, true);
           return 0;
         }
+        if (prev <= 4) {
+          soundEffects.playTick(true);
+        }
         return prev - 1;
       });
     }, 1000);
 
     Animated.timing(timerAnim, {
       toValue: 0,
-      duration: TIMER_SECONDS * 1000,
+      duration: timeLeft * 1000,
       useNativeDriver: false,
     }).start();
 
     return () => stopTimer();
-  }, [currentIndex, answerState, handleAnswer, stopTimer, timerAnim]);
+  }, [currentIndex, answerState, handleAnswer, stopTimer, timerAnim, timeLeft]);
+
+  // Lifeline 1: 50/50
+  const useFiftyFifty = () => {
+    if (fiftyFiftyUsed || answerState !== "unanswered") return;
+    soundEffects.playPowerup();
+    setFiftyFiftyUsed(true);
+
+    const wrongIndices = currentQuestion.options
+      .map((_, i) => i)
+      .filter((i) => i !== currentQuestion.correctIndex);
+
+    // Pick 2 random wrong options to hide
+    const shuffled = wrongIndices.sort(() => 0.5 - Math.random());
+    setHiddenOptions(shuffled.slice(0, 2));
+  };
+
+  // Lifeline 2: Time Freeze (+10s)
+  const useTimeFreeze = () => {
+    if (freezeUsed || answerState !== "unanswered") return;
+    soundEffects.playPowerup();
+    setFreezeUsed(true);
+    setTimeLeft((t) => t + 10);
+  };
+
+  const handleExitPress = () => {
+    Alert.alert(
+      "Quit Quiz?",
+      "Are you sure you want to exit? Your progress in this round will not be saved.",
+      [
+        { text: "Keep Playing", style: "cancel" },
+        {
+          text: "Exit",
+          style: "destructive",
+          onPress: () => {
+            stopTimer();
+            router.back();
+          },
+        },
+      ]
+    );
+  };
 
   const timerWidth = timerAnim.interpolate({
     inputRange: [0, 1],
@@ -167,29 +300,17 @@ export default function QuizScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Offline Mode Chip */}
-      {!isOnline && (
-        <View style={[styles.offlineChip, { top: topPad + 56, backgroundColor: colors.accent + "18", borderColor: colors.accent + "40" }]}>
-          <Feather name="wifi-off" size={11} color={colors.accent} />
-          <Text style={[styles.offlineChipText, { color: colors.accent }]}>Offline Mode</Text>
-        </View>
-      )}
-
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad + 12, paddingBottom: botPad + 24 },
+          { paddingTop: topPad + 12, paddingBottom: botPad + 28 },
         ]}
-        scrollEnabled={false}
         showsVerticalScrollIndicator={false}
       >
         {/* Top Header Bar */}
         <View style={styles.topBar}>
           <Pressable
-            onPress={() => {
-              stopTimer();
-              router.back();
-            }}
+            onPress={handleExitPress}
             hitSlop={12}
             style={[styles.closeBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
@@ -203,14 +324,31 @@ export default function QuizScreen() {
               <Text style={[styles.categoryPillText, { color: catInfo.color }]}>{catInfo.label}</Text>
             </View>
             <Text style={[styles.progressCountText, { color: colors.mutedForeground }]}>
-              Question {currentIndex + 1} of {questions.length}
+              Q{currentIndex + 1} of {questions.length}
             </Text>
           </View>
 
-          {/* Current Score Badge */}
-          <View style={[styles.scoreBadge, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <MaterialCommunityIcons name="star" size={16} color={colors.accent} />
-            <Text style={[styles.scoreText, { color: colors.foreground }]}>{score}</Text>
+          {/* Sound Toggle & Score Badge */}
+          <View style={styles.topRightActions}>
+            <Pressable
+              onPress={() => {
+                const next = soundEffects.toggleMute();
+                setSoundMuted(next);
+              }}
+              hitSlop={8}
+              style={[styles.soundBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+            >
+              <Feather
+                name={soundMuted ? "volume-x" : "volume-2"}
+                size={15}
+                color={soundMuted ? colors.mutedForeground : colors.primary}
+              />
+            </Pressable>
+
+            <View style={[styles.scoreBadge, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <MaterialCommunityIcons name="star" size={16} color={colors.accent} />
+              <Text style={[styles.scoreText, { color: colors.foreground }]}>{score}</Text>
+            </View>
           </View>
         </View>
 
@@ -235,7 +373,7 @@ export default function QuizScreen() {
           ))}
         </View>
 
-        {/* Timer Bar & Streak Row */}
+        {/* Timer Bar & Streak Indicator */}
         <View style={styles.timerRow}>
           <View style={[styles.timerTrack, { backgroundColor: colors.muted }]}>
             <Animated.View
@@ -246,17 +384,74 @@ export default function QuizScreen() {
             />
           </View>
 
-          <View style={styles.timerPill}>
+          <View style={[styles.timerPill, { backgroundColor: timerColor + "18" }]}>
             <Feather name="clock" size={13} color={timerColor} />
             <Text style={[styles.timerText, { color: timerColor }]}>{timeLeft}s</Text>
           </View>
 
           {streak >= 2 && (
-            <View style={[styles.streakBadge, { backgroundColor: colors.accent + "20" }]}>
-              <MaterialCommunityIcons name="fire" size={14} color="#F59E0B" />
+            <View style={[styles.streakBadge, { backgroundColor: colors.accentLight }]}>
+              <MaterialCommunityIcons name="fire" size={15} color="#F59E0B" />
               <Text style={[styles.streakText, { color: "#F59E0B" }]}>{streak}x Streak!</Text>
             </View>
           )}
+        </View>
+
+        {/* Lifelines Bar (Game Feature) */}
+        <View style={styles.lifelinesBar}>
+          <Pressable
+            onPress={useFiftyFifty}
+            disabled={fiftyFiftyUsed || answerState !== "unanswered"}
+            style={[
+              styles.lifelineBtn,
+              {
+                backgroundColor: colors.card,
+                borderColor: fiftyFiftyUsed ? colors.border : colors.primary,
+                opacity: fiftyFiftyUsed ? 0.45 : 1,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="circle-half-full"
+              size={15}
+              color={fiftyFiftyUsed ? colors.mutedForeground : colors.primary}
+            />
+            <Text
+              style={[
+                styles.lifelineText,
+                { color: fiftyFiftyUsed ? colors.mutedForeground : colors.primary },
+              ]}
+            >
+              50:50 Lifeline
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={useTimeFreeze}
+            disabled={freezeUsed || answerState !== "unanswered"}
+            style={[
+              styles.lifelineBtn,
+              {
+                backgroundColor: colors.card,
+                borderColor: freezeUsed ? colors.border : colors.accent,
+                opacity: freezeUsed ? 0.45 : 1,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="timer-sand"
+              size={15}
+              color={freezeUsed ? colors.mutedForeground : colors.accent}
+            />
+            <Text
+              style={[
+                styles.lifelineText,
+                { color: freezeUsed ? colors.mutedForeground : colors.accent },
+              ]}
+            >
+              +10s Freeze
+            </Text>
+          </Pressable>
         </View>
 
         {/* Question Card */}
@@ -270,14 +465,22 @@ export default function QuizScreen() {
             },
           ]}
         >
-          <View style={styles.questionHeader}>
-            <Text style={[styles.questionTag, { color: colors.mutedForeground }]}>
-              QUESTION {currentIndex + 1}
-            </Text>
-            <Text style={[styles.difficultyTag, { color: catInfo.color }]}>
-              {currentQuestion.difficulty?.toUpperCase() ?? "STANDARD"}
-            </Text>
+          {/* Subtle Category Art Accent */}
+          <View style={styles.cardHeaderAccent}>
+            <View style={styles.questionHeader}>
+              <View style={[styles.qPill, { backgroundColor: catInfo.color + "18" }]}>
+                <Text style={[styles.questionTag, { color: catInfo.color }]}>
+                  QUESTION {currentIndex + 1}
+                </Text>
+              </View>
+              <View style={[styles.diffPill, { backgroundColor: colors.muted }]}>
+                <Text style={[styles.difficultyTag, { color: colors.mutedForeground }]}>
+                  {currentQuestion.difficulty?.toUpperCase() ?? "STANDARD"}
+                </Text>
+              </View>
+            </View>
           </View>
+
           <Text style={[styles.questionText, { color: colors.foreground }]}>
             {currentQuestion.question}
           </Text>
@@ -288,6 +491,7 @@ export default function QuizScreen() {
           {currentQuestion.options.map((opt, idx) => {
             const isSelected = selectedIndex === idx;
             const isCorrect = idx === currentQuestion.correctIndex;
+            const isHidden = hiddenOptions.includes(idx);
             let bg = colors.card;
             let border = colors.border;
             let textColor = colors.foreground;
@@ -296,13 +500,13 @@ export default function QuizScreen() {
 
             if (answerState !== "unanswered") {
               if (isCorrect) {
-                bg = colors.correct + "18";
+                bg = colors.correctLight;
                 border = colors.correct;
                 textColor = colors.correct;
                 badgeBg = colors.correct;
                 badgeText = "#FFFFFF";
               } else if (isSelected && !isCorrect) {
-                bg = colors.wrong + "18";
+                bg = colors.wrongLight;
                 border = colors.wrong;
                 textColor = colors.wrong;
                 badgeBg = colors.wrong;
@@ -323,6 +527,7 @@ export default function QuizScreen() {
                 badgeBg={badgeBg}
                 badgeText={badgeText}
                 disabled={answerState !== "unanswered"}
+                hidden={isHidden}
                 onPress={() => handleAnswer(idx)}
                 isCorrect={answerState !== "unanswered" && isCorrect}
                 isWrong={answerState !== "unanswered" && isSelected && !isCorrect}
@@ -331,124 +536,79 @@ export default function QuizScreen() {
           })}
         </View>
 
-        {/* Explanation Callout */}
-        {answerState !== "unanswered" && currentQuestion.explanation && (
-          <Animated.View
-            style={[
-              styles.explanationBox,
-              {
-                backgroundColor:
-                  answerState === "correct"
-                    ? colors.correct + "15"
-                    : colors.wrong + "15",
-                borderColor:
-                  answerState === "correct" ? colors.correct : colors.wrong,
-              },
-            ]}
-          >
-            <Feather
-              name={answerState === "correct" ? "check-circle" : "info"}
-              size={16}
-              color={answerState === "correct" ? colors.correct : colors.wrong}
-            />
-            <Text
-              style={[
-                styles.explanationText,
-                {
-                  color:
-                    answerState === "correct" ? colors.correct : colors.wrong,
-                },
-              ]}
+        {/* Trivia Fact / Explanation & Next Question Action */}
+        {answerState !== "unanswered" && (
+          <View style={styles.feedbackContainer}>
+            {currentQuestion.explanation && (
+              <View
+                style={[
+                  styles.explanationBox,
+                  {
+                    backgroundColor:
+                      answerState === "correct" ? colors.correctLight : colors.wrongLight,
+                    borderColor:
+                      answerState === "correct" ? colors.correct : colors.wrong,
+                  },
+                ]}
+              >
+                <View style={styles.explanationHeaderRow}>
+                  <Feather
+                    name={answerState === "correct" ? "check-circle" : "info"}
+                    size={16}
+                    color={answerState === "correct" ? colors.correct : colors.wrong}
+                  />
+                  <Text
+                    style={[
+                      styles.explanationTitle,
+                      { color: answerState === "correct" ? colors.correct : colors.wrong },
+                    ]}
+                  >
+                    {answerState === "correct" ? "Sharp! That's Correct" : "Did You Know?"}
+                  </Text>
+                </View>
+                <Text style={[styles.explanationText, { color: colors.foreground }]}>
+                  {currentQuestion.explanation}
+                </Text>
+              </View>
+            )}
+
+            {/* Fitts' Law Primary Action Button: Next Question */}
+            <Pressable
+              onPress={() => {
+                soundEffects.playTick();
+                advanceQuestion();
+              }}
+              style={styles.nextBtnWrap}
             >
-              {currentQuestion.explanation}
-            </Text>
-          </Animated.View>
+              <LinearGradient
+                colors={["#008751", "#059669"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.nextBtn}
+              >
+                <Text style={styles.nextBtnText}>
+                  {currentIndex + 1 < questions.length ? "Next Question" : "See Final Score"}
+                </Text>
+                <Feather name="arrow-right" size={18} color="#FFFFFF" />
+              </LinearGradient>
+            </Pressable>
+          </View>
         )}
       </ScrollView>
     </View>
   );
 }
 
-function AnswerOption({
-  label,
-  text,
-  bg,
-  border,
-  textColor,
-  badgeBg,
-  badgeText,
-  disabled,
-  onPress,
-  isCorrect,
-  isWrong,
-}: {
-  label: string;
-  text: string;
-  bg: string;
-  border: string;
-  textColor: string;
-  badgeBg: string;
-  badgeText: string;
-  disabled: boolean;
-  onPress: () => void;
-  isCorrect: boolean;
-  isWrong: boolean;
-}) {
-  const scale = useRef(new Animated.Value(1)).current;
-
-  const onPressIn = () => {
-    if (disabled) return;
-    Animated.spring(scale, { toValue: 0.98, useNativeDriver: true }).start();
-  };
-  const onPressOut = () => {
-    Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start();
-  };
-
-  return (
-    <Animated.View style={{ transform: [{ scale }] }}>
-      <Pressable
-        onPress={onPress}
-        onPressIn={onPressIn}
-        onPressOut={onPressOut}
-        disabled={disabled}
-        style={[
-          styles.option,
-          { backgroundColor: bg, borderColor: border },
-        ]}
-      >
-        <View style={[styles.optionBadge, { backgroundColor: badgeBg }]}>
-          <Text style={[styles.optionBadgeText, { color: badgeText }]}>
-            {isCorrect ? "✓" : isWrong ? "✕" : label}
-          </Text>
-        </View>
-        <Text style={[styles.optionText, { color: textColor }]}>{text}</Text>
-      </Pressable>
-    </Animated.View>
-  );
-}
-
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: {
+    flex: 1,
+  },
   scroll: {
     paddingHorizontal: 20,
-    maxWidth: 620,
+    maxWidth: 600,
     width: "100%",
     alignSelf: "center",
   },
-  offlineChip: {
-    position: "absolute",
-    alignSelf: "center",
-    zIndex: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-  },
-  offlineChipText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
-
   topBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -456,65 +616,75 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   closeBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   topCenter: {
     alignItems: "center",
+    gap: 3,
   },
   categoryPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 12,
-    marginBottom: 2,
+    gap: 5,
   },
   categoryPillText: {
     fontSize: 11,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 0.3,
   },
   progressCountText: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
   },
+  topRightActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  soundBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   scoreBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    borderWidth: 1,
-    borderRadius: 16,
     paddingHorizontal: 10,
     paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
   },
   scoreText: {
     fontSize: 14,
     fontFamily: "Inter_700Bold",
   },
-
-  /* Progress Track */
   progressTrack: {
     flexDirection: "row",
-    gap: 4,
-    marginBottom: 12,
-  },
-  progressBarSegment: {
     height: 4,
     borderRadius: 2,
+    overflow: "hidden",
+    gap: 3,
+    marginBottom: 14,
   },
-
-  /* Timer Row */
+  progressBarSegment: {
+    borderRadius: 2,
+  },
   timerRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   timerTrack: {
     flex: 1,
@@ -530,107 +700,188 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
   },
   timerText: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Inter_700Bold",
   },
   streakBadge: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 12,
+    gap: 4,
     paddingHorizontal: 8,
-    paddingVertical: 2,
-    gap: 3,
+    paddingVertical: 3,
+    borderRadius: 10,
   },
   streakText: {
     fontSize: 11,
     fontFamily: "Inter_700Bold",
   },
-
-  /* Question Card */
-  questionCard: {
-    borderRadius: 22,
+  lifelinesBar: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 14,
+  },
+  lifelineBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 12,
     borderWidth: 1,
-    padding: 22,
+  },
+  lifelineText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+  },
+  questionCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 18,
     marginBottom: 16,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  cardHeaderAccent: {
+    marginBottom: 10,
   },
   questionHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 10,
+    justifyContent: "space-between",
+  },
+  qPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
   questionTag: {
-    fontSize: 11,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: 0.8,
-  },
-  difficultyTag: {
     fontSize: 10,
     fontFamily: "Inter_700Bold",
     letterSpacing: 0.8,
   },
-  questionText: {
-    fontSize: 18,
+  diffPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  difficultyTag: {
+    fontSize: 10,
     fontFamily: "Inter_600SemiBold",
-    lineHeight: 27,
   },
-
-  /* Options */
+  questionText: {
+    fontSize: 17,
+    fontFamily: "Inter_600SemiBold",
+    lineHeight: 25,
+  },
   options: {
-    gap: 10,
+    marginBottom: 8,
   },
-  option: {
+  hiddenOption: {
+    height: 56,
+    marginBottom: 10,
+    opacity: 0,
+  },
+  optionCard: {
     flexDirection: "row",
     alignItems: "center",
     borderRadius: 16,
-    borderWidth: 1.5,
-    padding: 14,
-    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    minHeight: 56,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.03,
     shadowRadius: 4,
     elevation: 1,
   },
   optionBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
+    marginRight: 12,
   },
   optionBadgeText: {
     fontSize: 13,
     fontFamily: "Inter_700Bold",
   },
   optionText: {
-    flex: 1,
     fontSize: 15,
     fontFamily: "Inter_500Medium",
+    flex: 1,
     lineHeight: 21,
   },
-
-  /* Explanation */
+  correctIndicator: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#10B981",
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 8,
+  },
+  wrongIndicator: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#EF4444",
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 8,
+  },
+  feedbackContainer: {
+    marginTop: 4,
+  },
   explanationBox: {
-    flexDirection: "row",
-    alignItems: "flex-start",
     borderRadius: 16,
     borderWidth: 1,
     padding: 14,
-    marginTop: 14,
-    gap: 10,
+    marginBottom: 14,
+  },
+  explanationHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 6,
+  },
+  explanationTitle: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
   },
   explanationText: {
-    flex: 1,
     fontSize: 13,
-    fontFamily: "Inter_500Medium",
+    fontFamily: "Inter_400Regular",
     lineHeight: 19,
+  },
+  nextBtnWrap: {
+    borderRadius: 16,
+    overflow: "hidden",
+    shadowColor: "#008751",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  nextBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 15,
+    gap: 8,
+  },
+  nextBtnText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
   },
 });

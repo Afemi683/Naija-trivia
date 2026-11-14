@@ -3,6 +3,7 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Animated,
   Platform,
   Pressable,
@@ -22,6 +23,7 @@ import {
 } from "@/data/daily";
 import { CATEGORIES, Question } from "@/data/questions";
 import { useColors } from "@/hooks/useColors";
+import soundEffects from "@/services/SoundEffects";
 
 const TIMER_SECONDS = 20;
 const CALENDAR_DAYS = 14;
@@ -189,9 +191,9 @@ export default function DailyScreen() {
       setAnswerState(isCorrect ? "correct" : "wrong");
       if (isCorrect) {
         setScore((s) => s + 1);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        soundEffects.playCorrect();
       } else {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        soundEffects.playWrong();
       }
     },
     [answerState, currentQ, stopTimer]
@@ -201,6 +203,7 @@ export default function DailyScreen() {
     const next = currentIndex + 1;
     if (next >= questions.length) {
       await completeDailyChallenge(today, score, questions.length);
+      soundEffects.playStreakFanfare();
       setPhase("done");
     } else {
       setCurrentIndex(next);
@@ -214,13 +217,6 @@ export default function DailyScreen() {
   }, [currentIndex, questions.length, score, completeDailyChallenge, today, timerAnim, cardAnim]);
 
   useEffect(() => {
-    if (answerState !== "unanswered") {
-      const t = setTimeout(advanceQuestion, 1400);
-      return () => clearTimeout(t);
-    }
-  }, [answerState, advanceQuestion]);
-
-  useEffect(() => {
     if (phase !== "quiz" || answerState !== "unanswered") return;
     timerRef.current = setInterval(() => {
       setTimeLeft((prev) => {
@@ -228,12 +224,15 @@ export default function DailyScreen() {
           handleAnswer(-1, true);
           return 0;
         }
+        if (prev <= 4) {
+          soundEffects.playTick(true);
+        }
         return prev - 1;
       });
     }, 1000);
-    Animated.timing(timerAnim, { toValue: 0, duration: TIMER_SECONDS * 1000, useNativeDriver: false }).start();
+    Animated.timing(timerAnim, { toValue: 0, duration: timeLeft * 1000, useNativeDriver: false }).start();
     return () => stopTimer();
-  }, [currentIndex, phase, answerState, handleAnswer, stopTimer, timerAnim]);
+  }, [currentIndex, phase, answerState, handleAnswer, stopTimer, timerAnim, timeLeft]);
 
   useEffect(() => {
     cardAnim.setValue(30);
@@ -363,12 +362,21 @@ export default function DailyScreen() {
         <View style={styles.quizTopBar}>
           <Pressable
             onPress={() => {
-              stopTimer();
-              setPhase("intro");
-              setCurrentIndex(0);
-              setScore(0);
-              setAnswerState("unanswered");
-              setTimeLeft(TIMER_SECONDS);
+              Alert.alert("Quit Daily Quest?", "Are you sure you want to exit today's challenge?", [
+                { text: "Keep Playing", style: "cancel" },
+                {
+                  text: "Exit",
+                  style: "destructive",
+                  onPress: () => {
+                    stopTimer();
+                    setPhase("intro");
+                    setCurrentIndex(0);
+                    setScore(0);
+                    setAnswerState("unanswered");
+                    setTimeLeft(TIMER_SECONDS);
+                  },
+                },
+              ]);
             }}
             hitSlop={12}
             style={[styles.quizCloseBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -475,31 +483,81 @@ export default function DailyScreen() {
           })}
         </View>
 
-        {/* Explanation */}
-        {answerState !== "unanswered" && currentQ.explanation && (
-          <View
-            style={[
-              styles.explanationBox,
-              {
-                backgroundColor:
-                  answerState === "correct" ? colors.correct + "15" : colors.wrong + "15",
-                borderColor: answerState === "correct" ? colors.correct : colors.wrong,
-              },
-            ]}
-          >
-            <Feather
-              name={answerState === "correct" ? "check-circle" : "info"}
-              size={15}
-              color={answerState === "correct" ? colors.correct : colors.wrong}
-            />
-            <Text
-              style={[
-                styles.explanationText,
-                { color: answerState === "correct" ? colors.correct : colors.wrong },
-              ]}
+        {/* Explanation & Next Question */}
+        {answerState !== "unanswered" && (
+          <View style={{ marginTop: 8 }}>
+            {currentQ.explanation && (
+              <View
+                style={[
+                  styles.explanationBox,
+                  {
+                    backgroundColor:
+                      answerState === "correct" ? colors.correct + "15" : colors.wrong + "15",
+                    borderColor: answerState === "correct" ? colors.correct : colors.wrong,
+                  },
+                ]}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                  <Feather
+                    name={answerState === "correct" ? "check-circle" : "info"}
+                    size={15}
+                    color={answerState === "correct" ? colors.correct : colors.wrong}
+                  />
+                  <Text
+                    style={{
+                      fontFamily: "Inter_700Bold",
+                      fontSize: 13,
+                      color: answerState === "correct" ? colors.correct : colors.wrong,
+                    }}
+                  >
+                    {answerState === "correct" ? "Correct Answer!" : "Did You Know?"}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.explanationText,
+                    { color: colors.foreground, lineHeight: 18 },
+                  ]}
+                >
+                  {currentQ.explanation}
+                </Text>
+              </View>
+            )}
+
+            <Pressable
+              onPress={() => {
+                soundEffects.playTick();
+                advanceQuestion();
+              }}
+              style={{
+                borderRadius: 16,
+                overflow: "hidden",
+                marginTop: 6,
+                shadowColor: "#008751",
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.25,
+                shadowRadius: 8,
+                elevation: 3,
+              }}
             >
-              {currentQ.explanation}
-            </Text>
+              <LinearGradient
+                colors={["#008751", "#059669"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingVertical: 14,
+                  gap: 8,
+                }}
+              >
+                <Text style={{ color: "#FFFFFF", fontSize: 15, fontFamily: "Inter_700Bold" }}>
+                  {currentIndex + 1 < questions.length ? "Next Question" : "Complete Quest"}
+                </Text>
+                <Feather name="arrow-right" size={18} color="#FFFFFF" />
+              </LinearGradient>
+            </Pressable>
           </View>
         )}
       </ScrollView>

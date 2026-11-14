@@ -1,7 +1,7 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import React from "react";
+import React, { useState } from "react";
 import {
   Alert,
   Platform,
@@ -19,6 +19,7 @@ import { useGame } from "@/context/GameContext";
 import { useNetwork } from "@/context/NetworkContext";
 import { ThemePreference, useTheme } from "@/context/ThemeContext";
 import { useColors } from "@/hooks/useColors";
+import soundEffects from "@/services/SoundEffects";
 import {
   formatHour,
   HOUR_OPTIONS,
@@ -235,6 +236,7 @@ export default function ProfileScreen() {
   const { leaderboard, daily, pendingSyncCount } = useGame();
   const { isOnline } = useNetwork();
   const notif = useNotifications();
+  const [isSoundMuted, setIsSoundMuted] = useState(soundEffects.getMuted());
 
   const topPad = isWeb ? 40 : insets.top;
   const botPad = (isWeb ? 34 : insets.bottom) + TAB_BAR_H;
@@ -412,6 +414,38 @@ export default function ProfileScreen() {
           <ThemeOptionButton pref="light" label="Light" icon="sun" />
           <ThemeOptionButton pref="dark" label="Dark" icon="moon" />
           <ThemeOptionButton pref="system" label="System" icon="smartphone" />
+        </View>
+
+        {/* Audio & Sound Effects */}
+        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>AUDIO & GAME EFFECTS</Text>
+        <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.notifToggleRow}>
+            <View style={[styles.notifIconWrap, { backgroundColor: !isSoundMuted ? colors.primaryLight : colors.muted }]}>
+              <Feather
+                name={!isSoundMuted ? "volume-2" : "volume-x"}
+                size={20}
+                color={!isSoundMuted ? colors.primary : colors.mutedForeground}
+              />
+            </View>
+            <View style={styles.notifToggleBody}>
+              <Text style={[styles.notifToggleTitle, { color: colors.foreground }]}>Sound Effects & Chimes</Text>
+              <Text style={[styles.notifToggleDesc, { color: colors.mutedForeground }]}>
+                {!isSoundMuted
+                  ? "Talking drum beats, answer chimes & streak fanfares active"
+                  : "Sound effects currently muted"}
+              </Text>
+            </View>
+            <Switch
+              value={!isSoundMuted}
+              onValueChange={(val) => {
+                soundEffects.setMuted(!val);
+                setIsSoundMuted(!val);
+                if (val) soundEffects.playTalkingDrum(1.2);
+              }}
+              trackColor={{ false: colors.muted, true: colors.primary }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
         </View>
 
         {/* Notifications */}
