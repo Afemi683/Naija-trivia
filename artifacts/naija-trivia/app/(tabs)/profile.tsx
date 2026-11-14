@@ -1,5 +1,6 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
 import {
   Alert,
@@ -24,36 +25,47 @@ import {
   useNotifications,
 } from "@/hooks/useNotifications";
 
-const TAB_BAR_H = Platform.OS === "ios" ? 88 : 64;
+const TAB_BAR_H = Platform.OS === "ios" ? 88 : 68;
 
-function InitialsAvatar({ name, size = 80 }: { name: string; size?: number }) {
+function InitialsAvatar({ name, size = 76 }: { name: string; size?: number }) {
   const colors = useColors();
   const initials = name
     .split(" ")
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase() ?? "")
     .join("");
+
   return (
-    <View
+    <LinearGradient
+      colors={["#008751", "#059669"]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
       style={[
         avatarStyles.circle,
         {
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: colors.primary + "33",
-          borderColor: colors.primary,
         },
       ]}
     >
-      <Text style={[avatarStyles.text, { fontSize: size * 0.35, color: colors.primary }]}>
+      <Text style={[avatarStyles.text, { fontSize: size * 0.36, color: "#FFFFFF" }]}>
         {initials || "?"}
       </Text>
-    </View>
+    </LinearGradient>
   );
 }
+
 const avatarStyles = StyleSheet.create({
-  circle: { alignItems: "center", justifyContent: "center", borderWidth: 2 },
+  circle: {
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#008751",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 3,
+  },
   text: { fontFamily: "Inter_700Bold" },
 });
 
@@ -71,23 +83,39 @@ function StatCard({
   const colors = useColors();
   return (
     <View style={[statStyles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={[statStyles.iconWrap, { backgroundColor: color + "22" }]}>{icon}</View>
+      <View style={[statStyles.iconWrap, { backgroundColor: color + "18" }]}>{icon}</View>
       <Text style={[statStyles.value, { color: colors.foreground }]}>{value}</Text>
       <Text style={[statStyles.label, { color: colors.mutedForeground }]}>{label}</Text>
     </View>
   );
 }
+
 const statStyles = StyleSheet.create({
   card: {
-    flex: 1, borderRadius: 16, borderWidth: 1, padding: 14,
-    alignItems: "center", gap: 6, minWidth: "45%",
+    flex: 1,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    alignItems: "center",
+    gap: 6,
+    minWidth: "46%",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1,
   },
-  iconWrap: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  iconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   value: { fontSize: 22, fontFamily: "Inter_700Bold" },
-  label: { fontSize: 11, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.4 },
+  label: { fontSize: 11, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.5 },
 });
 
-/** One segment of the Light / Dark / System appearance picker. */
 function ThemeOptionButton({
   pref,
   label,
@@ -100,6 +128,7 @@ function ThemeOptionButton({
   const colors = useColors();
   const { preference, setPreference } = useTheme();
   const active = preference === pref;
+
   return (
     <Pressable
       onPress={() => {
@@ -108,16 +137,24 @@ function ThemeOptionButton({
       }}
       style={[
         themeStyles.option,
-        { backgroundColor: active ? colors.primary : "transparent" },
+        {
+          backgroundColor: active ? colors.primary : "transparent",
+        },
       ]}
     >
-      <Feather name={icon} size={16} color={active ? colors.primaryForeground : colors.mutedForeground} />
-      <Text style={[themeStyles.optionText, { color: active ? colors.primaryForeground : colors.mutedForeground }]}>
+      <Feather name={icon} size={15} color={active ? "#FFFFFF" : colors.mutedForeground} />
+      <Text
+        style={[
+          themeStyles.optionText,
+          { color: active ? "#FFFFFF" : colors.mutedForeground },
+        ]}
+      >
         {label}
       </Text>
     </Pressable>
   );
 }
+
 const themeStyles = StyleSheet.create({
   option: {
     flex: 1,
@@ -131,44 +168,49 @@ const themeStyles = StyleSheet.create({
   optionText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
 });
 
-/** Network status row shown at the top of the profile card. */
 function NetworkStatusRow() {
   const colors = useColors();
   const { isOnline } = useNetwork();
   const { pendingSyncCount } = useGame();
 
   return (
-    <View style={[netStyles.row, {
-      backgroundColor: isOnline ? colors.primary + "11" : "#92400e22",
-      borderColor: isOnline ? colors.primary + "44" : "#d97706",
-    }]}>
+    <View
+      style={[
+        netStyles.row,
+        {
+          backgroundColor: isOnline ? "#10B98114" : "#F59E0B14",
+          borderColor: isOnline ? "#10B98135" : "#F59E0B35",
+        },
+      ]}
+    >
       <Feather
         name={isOnline ? "wifi" : "wifi-off"}
         size={14}
-        color={isOnline ? colors.primary : "#d97706"}
+        color={isOnline ? "#10B981" : "#F59E0B"}
       />
-      <Text style={[netStyles.text, { color: isOnline ? colors.primary : "#d97706" }]}>
-        {isOnline ? "Online · Full access" : "Offline · Limited mode"}
+      <Text style={[netStyles.text, { color: isOnline ? "#10B981" : "#F59E0B" }]}>
+        {isOnline ? "Network Connected · Live Sync Active" : "Offline Mode · Saved locally"}
       </Text>
       {pendingSyncCount > 0 && (
         <View style={[netStyles.badge, { backgroundColor: colors.accent + "22", borderColor: colors.accent }]}>
           <MaterialCommunityIcons name="cloud-upload-outline" size={11} color={colors.accent} />
           <Text style={[netStyles.badgeText, { color: colors.accent }]}>
-            {pendingSyncCount} pending sync
+            {pendingSyncCount} pending
           </Text>
         </View>
       )}
     </View>
   );
 }
+
 const netStyles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 10,
+    borderRadius: 14,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     gap: 8,
     marginBottom: 16,
   },
@@ -182,7 +224,7 @@ const netStyles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 3,
   },
-  badgeText: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
+  badgeText: { fontSize: 10, fontFamily: "Inter_700Bold" },
 });
 
 export default function ProfileScreen() {
@@ -194,7 +236,7 @@ export default function ProfileScreen() {
   const { isOnline } = useNetwork();
   const notif = useNotifications();
 
-  const topPad = isWeb ? 67 : insets.top;
+  const topPad = isWeb ? 40 : insets.top;
   const botPad = (isWeb ? 34 : insets.bottom) + TAB_BAR_H;
 
   const totalGames = leaderboard.length;
@@ -205,8 +247,18 @@ export default function ProfileScreen() {
   const gamesPlayed = daily.history.filter((r) => r.completed).length;
   const offlineGames = leaderboard.filter((e) => e.offlineMode).length;
 
+  // Title rank
+  const scholarRank =
+    totalGames >= 30 && accuracy >= 80
+      ? "Grand Naija Whiz 👑"
+      : totalGames >= 15
+      ? "Lagos Scholar ⭐"
+      : totalGames >= 5
+      ? "Rising Challenger 🇳🇬"
+      : "Novice Explorer 🧭";
+
   const handleLogout = () => {
-    Alert.alert("Log Out", "Are you sure you want to log out?", [
+    Alert.alert("Log Out", "Are you sure you want to sign out?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Log Out",
@@ -229,70 +281,78 @@ export default function ProfileScreen() {
     await notif.setHour(h);
   };
 
-  // Determine guest display label
-  const guestLabel = isOfflineGuest ? "Offline Guest" : "Guest";
+  const guestLabel = isOfflineGuest ? "Offline Explorer" : "Guest Explorer";
   const guestDesc = isOfflineGuest
-    ? "Signed in offline · Sync when back online"
+    ? "Playing offline · Progress saved to device"
     : "Scores saved on this device only";
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingTop: topPad + 16, paddingBottom: botPad }]}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingTop: topPad + 16, paddingBottom: botPad + 16 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={[styles.pageTitle, { color: colors.foreground }]}>Profile</Text>
+        {/* Top Header */}
+        <View style={styles.topHeader}>
+          <Text style={[styles.pageTitle, { color: colors.foreground }]}>Your Profile</Text>
+          <Text style={[styles.pageSubtitle, { color: colors.mutedForeground }]}>
+            Progress, preferences & settings
+          </Text>
+        </View>
 
         {/* Network status */}
         <NetworkStatusRow />
 
-        {/* Identity Card */}
+        {/* Identity Hero Card */}
         <View style={[styles.identityCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           {isGuest ? (
-            <View style={[avatarStyles.circle, { width: 80, height: 80, borderRadius: 40, backgroundColor: colors.muted, borderColor: colors.border }]}>
-              <Feather name="user" size={32} color={colors.mutedForeground} />
+            <View
+              style={[
+                styles.guestAvatar,
+                { backgroundColor: colors.muted, borderColor: colors.border },
+              ]}
+            >
+              <Feather name="user" size={34} color={colors.mutedForeground} />
             </View>
           ) : (
             <InitialsAvatar name={user?.name ?? "?"} />
           )}
+
           <View style={styles.identityBody}>
-            {isGuest ? (
-              <>
-                <Text style={[styles.displayName, { color: colors.foreground }]}>{guestLabel}</Text>
-                <Text style={[styles.emailText, { color: colors.mutedForeground }]}>
-                  {guestDesc}
-                </Text>
-                <View style={[styles.badge, { backgroundColor: colors.accent + "22", borderColor: colors.accent }]}>
-                  <Feather name={isOfflineGuest ? "wifi-off" : "user"} size={11} color={colors.accent} />
-                  <Text style={[styles.badgeText, { color: colors.accent }]}>
-                    {isOfflineGuest ? "Offline Mode" : "Guest Mode"}
-                  </Text>
-                </View>
-              </>
-            ) : (
-              <>
-                <Text style={[styles.displayName, { color: colors.foreground }]}>{user?.name}</Text>
-                <Text style={[styles.emailText, { color: colors.mutedForeground }]}>{user?.email}</Text>
-                <View style={[styles.badge, { backgroundColor: colors.primary + "22", borderColor: colors.primary }]}>
-                  <Feather name="check-circle" size={11} color={colors.primary} />
-                  <Text style={[styles.badgeText, { color: colors.primary }]}>Verified Account</Text>
-                </View>
-              </>
-            )}
+            <Text style={[styles.displayName, { color: colors.foreground }]}>
+              {isGuest ? guestLabel : user?.name}
+            </Text>
+            <Text style={[styles.emailText, { color: colors.mutedForeground }]}>
+              {isGuest ? guestDesc : user?.email}
+            </Text>
+            <View
+              style={[
+                styles.rankBadgePill,
+                {
+                  backgroundColor: colors.primary + "18",
+                  borderColor: colors.primary + "40",
+                },
+              ]}
+            >
+              <Text style={[styles.rankBadgePillText, { color: colors.primary }]}>{scholarRank}</Text>
+            </View>
           </View>
         </View>
 
-        {/* Stats Grid */}
-        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>YOUR STATS</Text>
+        {/* Career Stats Grid */}
+        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>CAREER STATISTICS</Text>
         <View style={styles.statsGrid}>
           <StatCard
-            label="Games Played"
+            label="Quizzes Played"
             value={String(totalGames)}
-            icon={<Feather name="play-circle" size={18} color={colors.primary} />}
+            icon={<Feather name="play" size={18} color={colors.primary} />}
             color={colors.primary}
           />
           <StatCard
-            label="Accuracy"
+            label="Overall Accuracy"
             value={`${accuracy}%`}
             icon={<Feather name="target" size={18} color={colors.accent} />}
             color={colors.accent}
@@ -300,36 +360,36 @@ export default function ProfileScreen() {
           <StatCard
             label="Best Streak"
             value={String(bestStreak)}
-            icon={<Feather name="zap" size={18} color="#8B5CF6" />}
+            icon={<MaterialCommunityIcons name="fire" size={18} color="#8B5CF6" />}
             color="#8B5CF6"
           />
           <StatCard
             label="Daily Streak"
             value={String(daily.streak)}
-            icon={<MaterialCommunityIcons name="fire" size={18} color="#FF6B35" />}
-            color="#FF6B35"
+            icon={<MaterialCommunityIcons name="lightning-bolt" size={18} color="#F59E0B" />}
+            color="#F59E0B"
           />
         </View>
 
-        {/* Daily Summary */}
+        {/* Quest Summary Card */}
         <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.summaryRow}>
             <MaterialCommunityIcons name="calendar-check" size={20} color={colors.primary} />
-            <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Daily challenges completed</Text>
+            <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Daily quests completed</Text>
             <Text style={[styles.summaryValue, { color: colors.foreground }]}>{gamesPlayed}</Text>
           </View>
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
           <View style={styles.summaryRow}>
             <MaterialCommunityIcons name="trophy" size={20} color={colors.accent} />
             <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Longest daily streak</Text>
-            <Text style={[styles.summaryValue, { color: colors.foreground }]}>{daily.longestStreak}</Text>
+            <Text style={[styles.summaryValue, { color: colors.foreground }]}>{daily.longestStreak} days</Text>
           </View>
           {offlineGames > 0 && (
             <>
               <View style={[styles.divider, { backgroundColor: colors.border }]} />
               <View style={styles.summaryRow}>
-                <Feather name="wifi-off" size={20} color="#d97706" />
-                <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Games played offline</Text>
+                <Feather name="wifi-off" size={18} color="#F59E0B" />
+                <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Offline games played</Text>
                 <Text style={[styles.summaryValue, { color: colors.foreground }]}>{offlineGames}</Text>
               </View>
             </>
@@ -338,51 +398,56 @@ export default function ProfileScreen() {
             <>
               <View style={[styles.divider, { backgroundColor: colors.border }]} />
               <View style={styles.summaryRow}>
-                <MaterialCommunityIcons name="cloud-upload-outline" size={20} color={colors.accent} />
-                <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Entries pending sync</Text>
+                <MaterialCommunityIcons name="cloud-upload-outline" size={18} color={colors.accent} />
+                <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Pending cloud sync</Text>
                 <Text style={[styles.summaryValue, { color: colors.accent }]}>{pendingSyncCount}</Text>
               </View>
             </>
           )}
         </View>
 
+        {/* Appearance Control */}
+        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>THEME & APPEARANCE</Text>
+        <View style={[styles.themeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <ThemeOptionButton pref="light" label="Light" icon="sun" />
+          <ThemeOptionButton pref="dark" label="Dark" icon="moon" />
+          <ThemeOptionButton pref="system" label="System" icon="smartphone" />
+        </View>
+
         {/* Notifications */}
-        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>NOTIFICATIONS</Text>
+        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>DAILY REMINDER</Text>
         <View style={[styles.notifCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          {/* Toggle Row */}
           <View style={styles.notifToggleRow}>
-            <View style={[styles.notifIconWrap, { backgroundColor: notif.enabled ? "#FF6B3522" : colors.muted + "33" }]}>
+            <View style={[styles.notifIconWrap, { backgroundColor: notif.enabled ? "#F59E0B20" : colors.muted }]}>
               <MaterialCommunityIcons
                 name="bell-ring-outline"
                 size={20}
-                color={notif.enabled ? "#FF6B35" : colors.mutedForeground}
+                color={notif.enabled ? "#F59E0B" : colors.mutedForeground}
               />
             </View>
             <View style={styles.notifToggleBody}>
-              <Text style={[styles.notifToggleTitle, { color: colors.foreground }]}>Daily Reminder</Text>
+              <Text style={[styles.notifToggleTitle, { color: colors.foreground }]}>Daily Quiz Alert</Text>
               <Text style={[styles.notifToggleDesc, { color: colors.mutedForeground }]}>
                 {notif.isWeb
-                  ? "Available on iOS & Android"
+                  ? "Daily notifications for mobile devices"
                   : notif.enabled
-                  ? `Reminds you at ${formatHour(notif.hour)}`
-                  : "Get pinged when it's time to play"}
+                  ? `Scheduled for ${formatHour(notif.hour)} daily`
+                  : "Never break your challenge streak"}
               </Text>
             </View>
             <Switch
               value={notif.enabled}
               onValueChange={handleToggleNotif}
               disabled={notif.loading || notif.isWeb}
-              trackColor={{ false: colors.muted, true: "#FF6B35" }}
-              thumbColor={notif.enabled ? "#FFFFFF" : colors.border}
-              ios_backgroundColor={colors.muted}
+              trackColor={{ false: colors.muted, true: colors.primary }}
+              thumbColor="#FFFFFF"
             />
           </View>
 
-          {/* Time Picker (only when enabled + not web) */}
           {notif.enabled && !notif.isWeb && (
             <>
               <View style={[styles.divider, { backgroundColor: colors.border }]} />
-              <Text style={[styles.timePickerLabel, { color: colors.mutedForeground }]}>REMIND ME AT</Text>
+              <Text style={[styles.timePickerLabel, { color: colors.mutedForeground }]}>CHOOSE REMINDER HOUR</Text>
               <View style={styles.timePickerRow}>
                 {HOUR_OPTIONS.map((h) => (
                   <Pressable
@@ -391,15 +456,15 @@ export default function ProfileScreen() {
                     style={[
                       styles.timePill,
                       {
-                        backgroundColor: notif.hour === h ? "#FF6B35" : colors.background,
-                        borderColor: notif.hour === h ? "#FF6B35" : colors.border,
+                        backgroundColor: notif.hour === h ? colors.primary : colors.background,
+                        borderColor: notif.hour === h ? colors.primary : colors.border,
                       },
                     ]}
                   >
                     <Text
                       style={[
                         styles.timePillText,
-                        { color: notif.hour === h ? "#fff" : colors.mutedForeground },
+                        { color: notif.hour === h ? "#FFFFFF" : colors.mutedForeground },
                       ]}
                     >
                       {formatHour(h)}
@@ -407,66 +472,44 @@ export default function ProfileScreen() {
                   </Pressable>
                 ))}
               </View>
-              <View style={[styles.notifNote, { backgroundColor: "#FF6B3511", borderColor: "#FF6B3533" }]}>
-                <MaterialCommunityIcons name="information-outline" size={14} color="#FF6B35" />
-                <Text style={[styles.notifNoteText, { color: "#FF6B35" }]}>
-                  Fires daily at {formatHour(notif.hour)} until you complete the challenge
-                </Text>
-              </View>
             </>
           )}
         </View>
 
-        {/* Appearance */}
-        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>APPEARANCE</Text>
-        <View style={[styles.notifCard, { backgroundColor: colors.card, borderColor: colors.border, flexDirection: "row", padding: 6, gap: 6 }]}>
-          <ThemeOptionButton pref="light" label="Light" icon="sun" />
-          <ThemeOptionButton pref="dark" label="Dark" icon="moon" />
-          <ThemeOptionButton pref="system" label="System" icon="smartphone" />
-        </View>
-
-        {/* Account Actions */}
+        {/* Account / Session Actions */}
         <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>ACCOUNT</Text>
-
         {isGuest ? (
           <Pressable
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               logout();
             }}
-            style={({ pressed }) => [
-              styles.actionBtn,
-              {
-                backgroundColor: isOnline ? colors.primary : colors.muted,
-                opacity: pressed ? 0.85 : 1,
-              },
-            ]}
           >
-            <Feather name="log-in" size={18} color={isOnline ? "#fff" : colors.mutedForeground} />
-            <Text style={[styles.actionBtnText, { color: isOnline ? "#fff" : colors.mutedForeground }]}>
-              {isOnline ? "Sign In to Sync Scores" : "Sign In (requires internet)"}
-            </Text>
+            <LinearGradient
+              colors={["#008751", "#059669"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.actionBtnPrimary}
+            >
+              <Feather name="log-in" size={18} color="#FFFFFF" />
+              <Text style={styles.actionBtnPrimaryText}>Sign In / Create Account</Text>
+            </LinearGradient>
           </Pressable>
         ) : (
           <Pressable
             onPress={handleLogout}
-            style={({ pressed }) => [
-              styles.actionBtn,
-              {
-                backgroundColor: colors.card,
-                borderWidth: 1.5,
-                borderColor: colors.wrong,
-                opacity: pressed ? 0.8 : 1,
-              },
+            style={[
+              styles.actionBtnLogout,
+              { backgroundColor: colors.card, borderColor: colors.wrong + "50" },
             ]}
           >
             <Feather name="log-out" size={18} color={colors.wrong} />
-            <Text style={[styles.actionBtnText, { color: colors.wrong }]}>Log Out</Text>
+            <Text style={[styles.actionBtnLogoutText, { color: colors.wrong }]}>Sign Out</Text>
           </Pressable>
         )}
 
         <Text style={[styles.versionText, { color: colors.mutedForeground }]}>
-          Naija Trivia · v1.0.0 · {isOnline ? "Online" : "Offline"} Mode
+          Naija Trivia · SDK 58 · {isOnline ? "Live Connected" : "Local Mode"}
         </Text>
       </ScrollView>
     </View>
@@ -475,63 +518,219 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { paddingHorizontal: 20 },
-  pageTitle: { fontSize: 28, fontFamily: "Inter_700Bold", marginBottom: 12, letterSpacing: -0.4 },
+  scroll: {
+    paddingHorizontal: 20,
+    maxWidth: 620,
+    width: "100%",
+    alignSelf: "center",
+  },
+  topHeader: {
+    marginBottom: 16,
+  },
+  pageTitle: {
+    fontSize: 26,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: -0.4,
+  },
+  pageSubtitle: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    marginTop: 2,
+  },
 
+  /* Identity Card */
   identityCard: {
-    flexDirection: "row", alignItems: "center", borderRadius: 20,
-    borderWidth: 1, padding: 20, gap: 16, marginBottom: 28,
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 18,
+    gap: 16,
+    marginBottom: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  identityBody: { flex: 1, gap: 4 },
-  displayName: { fontSize: 20, fontFamily: "Inter_700Bold" },
-  emailText: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  badge: {
-    flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start",
-    borderRadius: 20, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4, marginTop: 4,
+  guestAvatar: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  badgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  identityBody: {
+    flex: 1,
+    gap: 3,
+  },
+  displayName: {
+    fontSize: 19,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: -0.2,
+  },
+  emailText: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+  },
+  rankBadgePill: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  rankBadgePillText: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+  },
 
-  sectionLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1.2, marginBottom: 12 },
+  sectionLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1.2,
+    marginBottom: 12,
+  },
 
-  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 16 },
+  /* Stats */
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginBottom: 16,
+  },
 
-  summaryCard: { borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 28 },
-  summaryRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
-  summaryLabel: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular" },
-  summaryValue: { fontSize: 16, fontFamily: "Inter_700Bold" },
-  divider: { height: 1, marginVertical: 10 },
+  summaryCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 24,
+  },
+  summaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 4,
+  },
+  summaryLabel: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+  },
+  summaryValue: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 10,
+  },
 
-  notifCard: { borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 28 },
-  notifToggleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  notifIconWrap: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  notifToggleBody: { flex: 1 },
-  notifToggleTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
-  notifToggleDesc: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  /* Theme Card */
+  themeCard: {
+    flexDirection: "row",
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 6,
+    gap: 6,
+    marginBottom: 24,
+  },
 
+  /* Notifications */
+  notifCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 24,
+  },
+  notifToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  notifIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  notifToggleBody: {
+    flex: 1,
+  },
+  notifToggleTitle: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+  },
+  notifToggleDesc: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    marginTop: 2,
+  },
   timePickerLabel: {
-    fontSize: 10, fontFamily: "Inter_600SemiBold", letterSpacing: 1,
-    textTransform: "uppercase", marginBottom: 10,
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1,
+    marginBottom: 10,
   },
-  timePickerRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
+  timePickerRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
   timePill: {
-    borderRadius: 20, borderWidth: 1,
-    paddingHorizontal: 12, paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
-  timePillText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
-  notifNote: {
-    flexDirection: "row", alignItems: "center", gap: 6,
-    borderRadius: 10, borderWidth: 1, padding: 10,
+  timePillText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
   },
-  notifNoteText: { flex: 1, fontSize: 12, fontFamily: "Inter_400Regular" },
 
-  actionBtn: {
-    flexDirection: "row", alignItems: "center", justifyContent: "center",
-    borderRadius: 14, paddingVertical: 15, gap: 10, marginBottom: 16,
+  /* Actions */
+  actionBtnPrimary: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 18,
+    paddingVertical: 16,
+    gap: 10,
+    marginBottom: 16,
+    shadowColor: "#008751",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 3,
   },
-  actionBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  actionBtnPrimaryText: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+    color: "#FFFFFF",
+  },
+  actionBtnLogout: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingVertical: 14,
+    gap: 8,
+    marginBottom: 16,
+  },
+  actionBtnLogoutText: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+  },
 
   versionText: {
-    textAlign: "center", fontSize: 12, fontFamily: "Inter_400Regular",
-    marginTop: 8, marginBottom: 8,
+    textAlign: "center",
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    marginTop: 8,
+    marginBottom: 16,
   },
 });

@@ -1,5 +1,6 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
@@ -27,41 +28,70 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "current-affairs", label: "Affairs" },
 ];
 
-const TAB_BAR_H = Platform.OS === "ios" ? 88 : 64;
+const TAB_BAR_H = Platform.OS === "ios" ? 88 : 68;
 
 function EntryRow({ entry, rank }: { entry: LeaderboardEntry; rank: number }) {
   const colors = useColors();
-  const info = CATEGORIES[entry.category];
+  const info = CATEGORIES[entry.category] ?? CATEGORIES.history;
   const percentage = Math.round((entry.score / entry.totalQuestions) * 100);
   const date = new Date(entry.date);
   const dateStr = date.toLocaleDateString("en-NG", { day: "numeric", month: "short" });
+
+  const isPodium = rank <= 3;
   const rankColor =
-    rank === 1 ? "#FFD700" : rank === 2 ? "#C0C0C0" : rank === 3 ? "#CD7F32" : colors.mutedForeground;
+    rank === 1 ? "#F59E0B" : rank === 2 ? "#94A3B8" : rank === 3 ? "#D97706" : colors.mutedForeground;
+  const rankBg =
+    rank === 1 ? "#F59E0B20" : rank === 2 ? "#94A3B820" : rank === 3 ? "#D9770620" : colors.muted;
+
   return (
     <View
       style={[
         styles.entryRow,
-        { backgroundColor: colors.card, borderColor: rank <= 3 ? rankColor + "44" : colors.border, borderLeftColor: info.color },
+        {
+          backgroundColor: colors.card,
+          borderColor: isPodium ? rankColor + "35" : colors.border,
+          borderLeftColor: info.color,
+        },
       ]}
     >
-      <Text style={[styles.rankText, { color: rankColor }]}>
-        {rank <= 3 ? ["1st", "2nd", "3rd"][rank - 1] : `#${rank}`}
-      </Text>
+      <View style={[styles.rankBadge, { backgroundColor: rankBg }]}>
+        {rank === 1 ? (
+          <MaterialCommunityIcons name="crown" size={16} color="#F59E0B" />
+        ) : (
+          <Text style={[styles.rankText, { color: rankColor }]}>#{rank}</Text>
+        )}
+      </View>
+
       <View style={styles.entryBody}>
         <View style={styles.entryTop}>
-          <View style={[styles.catDot, { backgroundColor: info.color + "22" }]}>
+          <View style={[styles.catDot, { backgroundColor: info.color + "18" }]}>
             <Feather name={info.icon as any} size={12} color={info.color} />
           </View>
-          <Text style={[styles.catName, { color: info.color }]}>{info.label}</Text>
+          <Text style={[styles.catName, { color: colors.foreground }]}>{info.label}</Text>
           <Text style={[styles.entryDate, { color: colors.mutedForeground }]}>{dateStr}</Text>
         </View>
+
         <View style={styles.entryBottom}>
-          <Text style={[styles.entryScore, { color: colors.foreground }]}>{entry.score}/{entry.totalQuestions}</Text>
-          <Text style={[styles.entryPercent, { color: colors.mutedForeground }]}>{percentage}%</Text>
+          <View style={styles.scoreRow}>
+            <Text style={[styles.entryScore, { color: colors.foreground }]}>
+              {entry.score}/{entry.totalQuestions}
+            </Text>
+            <View style={[styles.pctBadge, { backgroundColor: percentage >= 70 ? colors.primary + "18" : colors.muted }]}>
+              <Text
+                style={[
+                  styles.entryPercent,
+                  { color: percentage >= 70 ? colors.primary : colors.mutedForeground },
+                ]}
+              >
+                {percentage}%
+              </Text>
+            </View>
+          </View>
+
           {entry.streak >= 3 && (
-            <View style={styles.entryStreak}>
-              <Feather name="zap" size={10} color={colors.accent} />
-              <Text style={[styles.entryStreakText, { color: colors.accent }]}>{entry.streak}</Text>
+            <View style={[styles.entryStreak, { backgroundColor: "#F59E0B18" }]}>
+              <MaterialCommunityIcons name="fire" size={12} color="#F59E0B" />
+              <Text style={[styles.entryStreakText, { color: "#F59E0B" }]}>{entry.streak}x</Text>
             </View>
           )}
         </View>
@@ -77,16 +107,16 @@ export default function LeaderboardScreen() {
   const [filter, setFilter] = useState<Filter>(ALL);
   const isWeb = Platform.OS === "web";
 
-  const topPad = isWeb ? 67 : insets.top;
+  const topPad = isWeb ? 40 : insets.top;
   const botPad = (isWeb ? 34 : insets.bottom) + TAB_BAR_H;
 
   const filtered = filter === ALL ? leaderboard : leaderboard.filter((e) => e.category === filter);
 
   const handleClear = () => {
-    Alert.alert("Clear Leaderboard", "Remove all saved scores?", [
+    Alert.alert("Reset Leaderboard", "Are you sure you want to clear your game history?", [
       { text: "Cancel", style: "cancel" },
       {
-        text: "Clear",
+        text: "Clear All",
         style: "destructive",
         onPress: () => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -98,56 +128,82 @@ export default function LeaderboardScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
+      {/* Top Header */}
       <View style={[styles.header, { paddingTop: topPad + 16, borderBottomColor: colors.border }]}>
-        <Text style={[styles.headerTitle, { color: colors.foreground }]}>Leaderboard</Text>
-        {leaderboard.length > 0 ? (
-          <Pressable onPress={handleClear} hitSlop={12}>
-            <Feather name="trash-2" size={20} color={colors.wrong} />
+        <View>
+          <Text style={[styles.headerTitle, { color: colors.foreground }]}>Leaderboard</Text>
+          <Text style={[styles.headerSubtitle, { color: colors.mutedForeground }]}>
+            Your highest scores & accomplishments
+          </Text>
+        </View>
+        {leaderboard.length > 0 && (
+          <Pressable
+            onPress={handleClear}
+            hitSlop={12}
+            style={[styles.trashBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <Feather name="trash-2" size={17} color={colors.wrong} />
           </Pressable>
-        ) : (
-          <View style={{ width: 20 }} />
         )}
       </View>
 
-      {/* Filter Tabs */}
+      {/* Filter Chips */}
       <View style={styles.filterRow}>
-        {FILTERS.map((f) => (
-          <Pressable
-            key={f.key}
-            onPress={() => { Haptics.selectionAsync(); setFilter(f.key); }}
-            style={[
-              styles.filterTab,
-              { backgroundColor: filter === f.key ? colors.primary : colors.card, borderColor: filter === f.key ? colors.primary : colors.border },
-            ]}
-          >
-            <Text style={[styles.filterText, { color: filter === f.key ? "#fff" : colors.mutedForeground }]}>
-              {f.label}
-            </Text>
-          </Pressable>
-        ))}
+        {FILTERS.map((f) => {
+          const active = filter === f.key;
+          return (
+            <Pressable
+              key={f.key}
+              onPress={() => {
+                Haptics.selectionAsync();
+                setFilter(f.key);
+              }}
+              style={[
+                styles.filterTab,
+                {
+                  backgroundColor: active ? colors.primary : colors.card,
+                  borderColor: active ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.filterText,
+                  { color: active ? "#FFFFFF" : colors.mutedForeground },
+                ]}
+              >
+                {f.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
+      {/* Rankings List */}
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={[styles.listContent, { paddingBottom: botPad + 8 }]}
-        scrollEnabled={!!filtered.length}
+        contentContainerStyle={[styles.listContent, { paddingBottom: botPad + 16 }]}
+        showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <MaterialCommunityIcons name="trophy-outline" size={52} color={colors.mutedForeground} />
-            <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No scores yet</Text>
+            <View style={[styles.emptyIconWrap, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <MaterialCommunityIcons name="trophy-outline" size={48} color={colors.accent} />
+            </View>
+            <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No Scores Recorded</Text>
             <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
-              Play a quiz to see your results here
+              Complete a quiz in any category to record your score here!
             </Text>
-            <Pressable
-              onPress={() => router.navigate("/")}
-              style={({ pressed }) => [
-                styles.playBtn,
-                { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 },
-              ]}
-            >
-              <Text style={styles.playBtnText}>Play Now</Text>
+            <Pressable onPress={() => router.navigate("/")}>
+              <LinearGradient
+                colors={["#008751", "#059669"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.playBtn}
+              >
+                <Feather name="play" size={16} color="#FFFFFF" />
+                <Text style={styles.playBtnText}>Play a Quiz</Text>
+              </LinearGradient>
             </Pressable>
           </View>
         }
@@ -162,33 +218,190 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
+    paddingBottom: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerTitle: { flex: 1, fontSize: 28, fontFamily: "Inter_700Bold", letterSpacing: -0.4 },
-  filterRow: { flexDirection: "row", paddingHorizontal: 20, paddingVertical: 14, gap: 8 },
-  filterTab: { flex: 1, borderRadius: 10, borderWidth: 1, paddingVertical: 7, alignItems: "center" },
-  filterText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
-  listContent: { paddingHorizontal: 20, gap: 10 },
-  emptyState: { alignItems: "center", paddingVertical: 60, gap: 10 },
-  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
-  emptyDesc: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center" },
-  playBtn: { borderRadius: 14, paddingHorizontal: 28, paddingVertical: 12, marginTop: 8 },
-  playBtnText: { color: "#fff", fontFamily: "Inter_600SemiBold", fontSize: 15 },
+  headerTitle: {
+    fontSize: 26,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: -0.4,
+  },
+  headerSubtitle: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    marginTop: 2,
+  },
+  trashBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterRow: {
+    flexDirection: "row",
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    gap: 8,
+    maxWidth: 640,
+    width: "100%",
+    alignSelf: "center",
+  },
+  filterTab: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 8,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  filterText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+  },
+  listContent: {
+    paddingHorizontal: 20,
+    gap: 12,
+    maxWidth: 640,
+    width: "100%",
+    alignSelf: "center",
+  },
+  emptyState: {
+    alignItems: "center",
+    paddingVertical: 60,
+    gap: 10,
+  },
+  emptyIconWrap: {
+    width: 80,
+    height: 80,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
+  },
+  emptyDesc: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    textAlign: "center",
+    maxWidth: 280,
+    lineHeight: 18,
+  },
+  playBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    marginTop: 12,
+    shadowColor: "#008751",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  playBtnText: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 14,
+  },
+
+  /* Entry Row */
   entryRow: {
-    flexDirection: "row", alignItems: "center", borderRadius: 14, borderWidth: 1,
-    borderLeftWidth: 4, padding: 14, gap: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderLeftWidth: 5,
+    padding: 14,
+    gap: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
   },
-  rankText: { width: 32, fontSize: 13, fontFamily: "Inter_700Bold", textAlign: "center" },
-  entryBody: { flex: 1 },
-  entryTop: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 },
-  catDot: { width: 22, height: 22, borderRadius: 6, alignItems: "center", justifyContent: "center" },
-  catName: { fontSize: 12, fontFamily: "Inter_600SemiBold", flex: 1 },
-  entryDate: { fontSize: 11, fontFamily: "Inter_400Regular" },
-  entryBottom: { flexDirection: "row", alignItems: "center", gap: 8 },
-  entryScore: { fontSize: 17, fontFamily: "Inter_700Bold" },
-  entryPercent: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  entryStreak: { flexDirection: "row", alignItems: "center", gap: 2 },
-  entryStreakText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  rankBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rankText: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+  },
+  entryBody: {
+    flex: 1,
+  },
+  entryTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 6,
+  },
+  catDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  catName: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+    flex: 1,
+  },
+  entryDate: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+  },
+  entryBottom: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  scoreRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  entryScore: {
+    fontSize: 17,
+    fontFamily: "Inter_700Bold",
+  },
+  pctBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  entryPercent: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+  },
+  entryStreak: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  entryStreakText: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+  },
 });

@@ -25,11 +25,11 @@ export function OfflineBanner() {
     }).start();
   }, [visible, slideAnim]);
 
-  const bg = isOnline ? "#16a34a" : "#dc2626";
+  const bg = isOnline ? "#10B981" : "#F59E0B";
   const icon: "wifi-off" | "wifi" = isOnline ? "wifi" : "wifi-off";
   const message = isOnline
-    ? "Back online — syncing progress…"
-    : "No internet connection · Offline mode";
+    ? "Back online — syncing your progress…"
+    : "Offline mode active — your progress saves locally";
 
   return (
     <Animated.View
