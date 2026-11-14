@@ -5,10 +5,10 @@ import React from "react";
 import { Platform } from "react-native";
 import { useColors } from "@/hooks/useColors";
 
-function HomeIcon({ color, size }: { color: string; size: number }) { return <Feather name="home" size={size} color={color} />; }
-function TrophyIcon({ color, size }: { color: string; size: number }) { return <MaterialCommunityIcons name="trophy-outline" size={size} color={color} />; }
-function BoltIcon({ color, size }: { color: string; size: number }) { return <MaterialCommunityIcons name="lightning-bolt" size={size} color={color} />; }
-function UserIcon({ color, size }: { color: string; size: number }) { return <Feather name="user" size={size} color={color} />; }
+function HomeIcon({ color, size }: { color: any; size: number }) { return <Feather name="home" size={size} color={color} />; }
+function TrophyIcon({ color, size }: { color: any; size: number }) { return <MaterialCommunityIcons name="trophy-outline" size={size} color={color} />; }
+function BoltIcon({ color, size }: { color: any; size: number }) { return <MaterialCommunityIcons name="lightning-bolt" size={size} color={color} />; }
+function UserIcon({ color, size }: { color: any; size: number }) { return <Feather name="user" size={size} color={color} />; }
 export default function TabsLayout() {
   const colors = useColors(); return (<Tabs screenOptions={{
     headerShown: false, tabBarStyle:
