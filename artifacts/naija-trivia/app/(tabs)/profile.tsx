@@ -236,7 +236,7 @@ export default function ProfileScreen() {
   const { leaderboard, daily, pendingSyncCount } = useGame();
   const { isOnline } = useNetwork();
   const notif = useNotifications();
-  const [isSoundMuted, setIsSoundMuted] = useState(soundEffects.getMuted());
+  const [isSoundMuted, setIsSoundMuted] = useState(soundEffects.getSfxMuted());
 
   const topPad = isWeb ? 40 : insets.top;
   const botPad = (isWeb ? 34 : insets.bottom) + TAB_BAR_H;
@@ -438,7 +438,7 @@ export default function ProfileScreen() {
             <Switch
               value={!isSoundMuted}
               onValueChange={(val) => {
-                soundEffects.setMuted(!val);
+                soundEffects.setSfxMuted(!val);
                 setIsSoundMuted(!val);
                 if (val) soundEffects.playTalkingDrum(1.2);
               }}

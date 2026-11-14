@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Platform,
@@ -34,14 +34,60 @@ function getGreeting(): string {
   return "Bawo ni · Good Evening";
 }
 
-function SoundToggleButton() {
+/**
+ * Animated Music Equalizer Pill
+ * Gives visual confirmation of background music playback and 1-tap toggle.
+ */
+function MusicPlayerPill() {
   const colors = useColors();
-  const [muted, setMuted] = useState(soundEffects.getMuted());
+  const [isPlaying, setIsPlaying] = useState(soundEffects.getMusicPlaying());
+
+  // Animated equalizer bar heights
+  const bar1 = useRef(new Animated.Value(6)).current;
+  const bar2 = useRef(new Animated.Value(14)).current;
+  const bar3 = useRef(new Animated.Value(10)).current;
+
+  useEffect(() => {
+    const unsubscribe = soundEffects.subscribe(() => {
+      setIsPlaying(soundEffects.getMusicPlaying());
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    let animLoop: Animated.CompositeAnimation | null = null;
+    if (isPlaying) {
+      animLoop = Animated.loop(
+        Animated.parallel([
+          Animated.sequence([
+            Animated.timing(bar1, { toValue: 14, duration: 240, useNativeDriver: false }),
+            Animated.timing(bar1, { toValue: 4, duration: 240, useNativeDriver: false }),
+          ]),
+          Animated.sequence([
+            Animated.timing(bar2, { toValue: 5, duration: 200, useNativeDriver: false }),
+            Animated.timing(bar2, { toValue: 16, duration: 200, useNativeDriver: false }),
+          ]),
+          Animated.sequence([
+            Animated.timing(bar3, { toValue: 16, duration: 280, useNativeDriver: false }),
+            Animated.timing(bar3, { toValue: 6, duration: 280, useNativeDriver: false }),
+          ]),
+        ])
+      );
+      animLoop.start();
+    } else {
+      bar1.setValue(4);
+      bar2.setValue(4);
+      bar3.setValue(4);
+    }
+    return () => {
+      if (animLoop) animLoop.stop();
+    };
+  }, [isPlaying, bar1, bar2, bar3]);
 
   const handleToggle = () => {
-    const next = soundEffects.toggleMute();
-    setMuted(next);
-    if (!next) {
+    const nextState = soundEffects.toggleMusic();
+    setIsPlaying(nextState);
+    if (nextState) {
       soundEffects.playTalkingDrum(1.2);
     }
   };
@@ -51,6 +97,42 @@ function SoundToggleButton() {
       onPress={handleToggle}
       hitSlop={10}
       style={[
+        styles.musicPill,
+        {
+          backgroundColor: isPlaying ? colors.primaryLight : colors.card,
+          borderColor: isPlaying ? colors.primary : colors.border,
+        },
+      ]}
+    >
+      <View style={styles.equalizerBars}>
+        <Animated.View style={[styles.eqBar, { height: bar1, backgroundColor: isPlaying ? colors.primary : colors.mutedForeground }]} />
+        <Animated.View style={[styles.eqBar, { height: bar2, backgroundColor: isPlaying ? colors.primary : colors.mutedForeground }]} />
+        <Animated.View style={[styles.eqBar, { height: bar3, backgroundColor: isPlaying ? colors.primary : colors.mutedForeground }]} />
+      </View>
+      <Text style={[styles.musicPillText, { color: isPlaying ? colors.primary : colors.mutedForeground }]}>
+        {isPlaying ? "Afrobeat BGM" : "Music Off"}
+      </Text>
+    </Pressable>
+  );
+}
+
+function SfxToggleButton() {
+  const colors = useColors();
+  const [sfxMuted, setSfxMuted] = useState(soundEffects.getSfxMuted());
+
+  const handleToggle = () => {
+    const next = soundEffects.toggleSfx();
+    setSfxMuted(next);
+    if (!next) {
+      soundEffects.playCorrect();
+    }
+  };
+
+  return (
+    <Pressable
+      onPress={handleToggle}
+      hitSlop={8}
+      style={[
         styles.soundBtn,
         {
           backgroundColor: colors.card,
@@ -59,9 +141,9 @@ function SoundToggleButton() {
       ]}
     >
       <Feather
-        name={muted ? "volume-x" : "volume-2"}
-        size={18}
-        color={muted ? colors.mutedForeground : colors.primary}
+        name={sfxMuted ? "volume-x" : "volume-2"}
+        size={16}
+        color={sfxMuted ? colors.mutedForeground : colors.primary}
       />
     </Pressable>
   );
@@ -72,17 +154,17 @@ function ScholarRankCard() {
   const { leaderboard } = useGame();
   const totalScore = leaderboard.reduce((s, e) => s + e.score, 0);
 
-  const { rankTitle, nextThreshold, currentThreshold, icon } = useMemo(() => {
+  const { rankTitle, nextThreshold, currentThreshold } = useMemo(() => {
     if (totalScore >= 500) {
-      return { rankTitle: "Grand Naija Whiz 👑", nextThreshold: 1000, currentThreshold: 500, icon: "crown" };
+      return { rankTitle: "Grand Naija Whiz 👑", nextThreshold: 1000, currentThreshold: 500 };
     }
     if (totalScore >= 200) {
-      return { rankTitle: "Enugu Elite Scholar 🎖️", nextThreshold: 500, currentThreshold: 200, icon: "medal" };
+      return { rankTitle: "Enugu Elite Scholar 🎖️", nextThreshold: 500, currentThreshold: 200 };
     }
     if (totalScore >= 75) {
-      return { rankTitle: "Zaria Scholar ⭐", nextThreshold: 200, currentThreshold: 75, icon: "star" };
+      return { rankTitle: "Zaria Scholar ⭐", nextThreshold: 200, currentThreshold: 75 };
     }
-    return { rankTitle: "Lagos Rookie 🔰", nextThreshold: 75, currentThreshold: 0, icon: "shield" };
+    return { rankTitle: "Lagos Rookie 🔰", nextThreshold: 75, currentThreshold: 0 };
   }, [totalScore]);
 
   const progress = Math.min(
@@ -111,9 +193,14 @@ function ScholarRankCard() {
           ]}
         />
       </View>
-      <Text style={[styles.scholarProgressText, { color: colors.mutedForeground }]}>
-        {totalScore} / {nextThreshold} XP to next Scholar rank
-      </Text>
+      <View style={styles.scholarProgressFooter}>
+        <Text style={[styles.scholarProgressText, { color: colors.mutedForeground }]}>
+          {totalScore} / {nextThreshold} XP to rank up
+        </Text>
+        <Text style={[styles.scholarProgressText, { color: colors.primary, fontFamily: "Inter_600SemiBold" }]}>
+          {Math.round(progress * 100)}%
+        </Text>
+      </View>
     </View>
   );
 }
@@ -159,9 +246,9 @@ function StatsBar() {
           <Feather name="zap" size={22} color={colors.primary} />
         </View>
         <View style={styles.emptyStatsContent}>
-          <Text style={[styles.emptyStatsTitle, { color: colors.foreground }]}>Your Trivia Journey Starts Here</Text>
+          <Text style={[styles.emptyStatsTitle, { color: colors.foreground }]}>Your Trivia Quest Begins</Text>
           <Text style={[styles.emptyStatsText, { color: colors.mutedForeground }]}>
-            Play any quiz to track your accuracy, win streaks, and scholar rank!
+            Play any quiz to track accuracy, win streaks, and earn scholar badges!
           </Text>
         </View>
       </View>
@@ -347,7 +434,7 @@ function CategoryGameCard({ category }: { category: Category }) {
             transition={300}
           />
           <LinearGradient
-            colors={["transparent", "rgba(0,0,0,0.65)", "rgba(0,0,0,0.9)"]}
+            colors={["transparent", "rgba(0,0,0,0.65)", "rgba(0,0,0,0.92)"]}
             style={styles.gameBannerGradient}
           />
           <View style={[styles.bannerCategoryTag, { backgroundColor: info.color }]}>
@@ -400,13 +487,39 @@ function CategoryGameCard({ category }: { category: Category }) {
   );
 }
 
+function PowerupsShowcase() {
+  const colors = useColors();
+
+  return (
+    <View style={[styles.powerupsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <Text style={[styles.powerupsHeader, { color: colors.mutedForeground }]}>IN-GAME LIFELINES READY</Text>
+      <View style={styles.powerupsRow}>
+        <View style={[styles.powerupItem, { backgroundColor: colors.primaryLight }]}>
+          <MaterialCommunityIcons name="circle-half-full" size={18} color={colors.primary} />
+          <View>
+            <Text style={[styles.powerupName, { color: colors.foreground }]}>50:50</Text>
+            <Text style={[styles.powerupSub, { color: colors.mutedForeground }]}>Removes 2 wrong</Text>
+          </View>
+        </View>
+        <View style={[styles.powerupItem, { backgroundColor: colors.accentLight }]}>
+          <MaterialCommunityIcons name="timer-sand" size={18} color={colors.accent} />
+          <View>
+            <Text style={[styles.powerupName, { color: colors.foreground }]}>Freeze</Text>
+            <Text style={[styles.powerupSub, { color: colors.mutedForeground }]}>+10s extra time</Text>
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { isOnline } = useNetwork();
   const { user, isGuest } = useAuth();
   const isWeb = Platform.OS === "web";
-  const topPad = isWeb ? 40 : insets.top;
+  const topPad = isWeb ? 36 : insets.top;
   const botPad = (isWeb ? 34 : insets.bottom) + TAB_BAR_H;
 
   const greeting = useMemo(() => getGreeting(), []);
@@ -417,11 +530,11 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad + 16, paddingBottom: botPad + 16 },
+          { paddingTop: topPad + 14, paddingBottom: botPad + 16 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Header */}
+        {/* Top Header Bar with Live Music Player */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <View style={styles.flagBadge}>
@@ -438,13 +551,16 @@ export default function HomeScreen() {
             </Text>
           </View>
 
-          <View style={styles.headerActions}>
-            <SoundToggleButton />
-            <View style={[styles.statusChip, { backgroundColor: isOnline ? "#10B98118" : "#F59E0B18", borderColor: isOnline ? "#10B98140" : "#F59E0B40" }]}>
-              <View style={[styles.statusDot, { backgroundColor: isOnline ? "#10B981" : "#F59E0B" }]} />
-              <Text style={[styles.statusText, { color: isOnline ? "#10B981" : "#F59E0B" }]}>
-                {isOnline ? "Online" : "Offline"}
-              </Text>
+          <View style={styles.headerControlsCol}>
+            <MusicPlayerPill />
+            <View style={styles.headerSmallControls}>
+              <SfxToggleButton />
+              <View style={[styles.statusChip, { backgroundColor: isOnline ? "#10B98118" : "#F59E0B18", borderColor: isOnline ? "#10B98140" : "#F59E0B40" }]}>
+                <View style={[styles.statusDot, { backgroundColor: isOnline ? "#10B981" : "#F59E0B" }]} />
+                <Text style={[styles.statusText, { color: isOnline ? "#10B981" : "#F59E0B" }]}>
+                  {isOnline ? "Online" : "Offline"}
+                </Text>
+              </View>
             </View>
           </View>
         </View>
@@ -455,7 +571,7 @@ export default function HomeScreen() {
         {/* Quick Stats Overview */}
         <StatsBar />
 
-        {/* Instant Play Action Hero */}
+        {/* Instant Arcade Play Hero */}
         <QuickPlayHero />
 
         {/* Daily Challenge Card */}
@@ -465,16 +581,19 @@ export default function HomeScreen() {
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionTitleRow}>
             <MaterialCommunityIcons name="gamepad-variant" size={20} color={colors.primary} />
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Quiz Categories</Text>
+            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Trivia Categories</Text>
           </View>
           <Text style={[styles.sectionSubtitle, { color: colors.mutedForeground }]}>
-            {CATEGORY_ORDER.length} Modes
+            {CATEGORY_ORDER.length} Modes Available
           </Text>
         </View>
 
         {CATEGORY_ORDER.map((cat) => (
           <CategoryGameCard key={cat} category={cat} />
         ))}
+
+        {/* Power-ups & Lifelines Showcase */}
+        <PowerupsShowcase />
       </ScrollView>
     </View>
   );
@@ -498,18 +617,51 @@ const styles = StyleSheet.create({
   },
   headerLeft: {
     flex: 1,
-    marginRight: 12,
+    marginRight: 10,
   },
-  headerActions: {
+  headerControlsCol: {
+    alignItems: "flex-end",
+    gap: 6,
+  },
+  headerSmallControls: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    marginTop: 4,
+    gap: 6,
+  },
+  musicPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    gap: 6,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  equalizerBars: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 2,
+    height: 16,
+    width: 14,
+    justifyContent: "center",
+  },
+  eqBar: {
+    width: 3,
+    borderRadius: 1.5,
+  },
+  musicPillText: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
   },
   soundBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -532,32 +684,32 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   greetingText: {
-    fontSize: 23,
+    fontSize: 22,
     fontFamily: "Inter_700Bold",
     letterSpacing: -0.5,
     marginBottom: 4,
   },
   appSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Inter_400Regular",
-    lineHeight: 18,
+    lineHeight: 17,
   },
   statusChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 16,
     borderWidth: 1,
   },
   statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   statusText: {
-    fontSize: 11,
+    fontSize: 10,
     fontFamily: "Inter_600SemiBold",
   },
   scholarCard: {
@@ -611,6 +763,11 @@ const styles = StyleSheet.create({
   scholarProgressFill: {
     height: "100%",
     borderRadius: 3,
+  },
+  scholarProgressFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   scholarProgressText: {
     fontSize: 11,
@@ -994,5 +1151,42 @@ const styles = StyleSheet.create({
   metaChipText: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
+  },
+  powerupsCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
+  },
+  powerupsHeader: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1,
+    marginBottom: 10,
+  },
+  powerupsRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  powerupItem: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 12,
+    borderRadius: 14,
+    gap: 10,
+  },
+  powerupName: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+  },
+  powerupSub: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
   },
 });

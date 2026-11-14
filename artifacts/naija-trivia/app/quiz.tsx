@@ -130,7 +130,16 @@ export default function QuizScreen() {
   const [maxStreak, setMaxStreak] = useState(0);
   const [timeLeft, setTimeLeft] = useState(TIMER_SECONDS);
   const [startTime] = useState(Date.now());
-  const [soundMuted, setSoundMuted] = useState(soundEffects.getMuted());
+  const [sfxMuted, setSfxMuted] = useState(soundEffects.getSfxMuted());
+  const [musicPlaying, setMusicPlaying] = useState(soundEffects.getMusicPlaying());
+
+  useEffect(() => {
+    const unsub = soundEffects.subscribe(() => {
+      setSfxMuted(soundEffects.getSfxMuted());
+      setMusicPlaying(soundEffects.getMusicPlaying());
+    });
+    return unsub;
+  }, []);
 
   // Gaming Power-ups
   const [fiftyFiftyUsed, setFiftyFiftyUsed] = useState(false);
@@ -328,20 +337,47 @@ export default function QuizScreen() {
             </Text>
           </View>
 
-          {/* Sound Toggle & Score Badge */}
+          {/* Sound Toggles & Score Badge */}
           <View style={styles.topRightActions}>
             <Pressable
               onPress={() => {
-                const next = soundEffects.toggleMute();
-                setSoundMuted(next);
+                const next = soundEffects.toggleMusic();
+                setMusicPlaying(next);
               }}
               hitSlop={8}
-              style={[styles.soundBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+              style={[
+                styles.soundBtn,
+                {
+                  backgroundColor: musicPlaying ? colors.primaryLight : colors.card,
+                  borderColor: musicPlaying ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name={musicPlaying ? "music" : "music-off"}
+                size={16}
+                color={musicPlaying ? colors.primary : colors.mutedForeground}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                const next = soundEffects.toggleSfx();
+                setSfxMuted(next);
+              }}
+              hitSlop={8}
+              style={[
+                styles.soundBtn,
+                {
+                  backgroundColor: !sfxMuted ? colors.primaryLight : colors.card,
+                  borderColor: !sfxMuted ? colors.primary : colors.border,
+                },
+              ]}
             >
               <Feather
-                name={soundMuted ? "volume-x" : "volume-2"}
+                name={sfxMuted ? "volume-x" : "volume-2"}
                 size={15}
-                color={soundMuted ? colors.mutedForeground : colors.primary}
+                color={sfxMuted ? colors.mutedForeground : colors.primary}
               />
             </Pressable>
 
@@ -539,34 +575,63 @@ export default function QuizScreen() {
         {/* Trivia Fact / Explanation & Next Question Action */}
         {answerState !== "unanswered" && (
           <View style={styles.feedbackContainer}>
+            {/* Status Feedback Banner */}
+            <View
+              style={[
+                styles.resultStatusPill,
+                {
+                  backgroundColor:
+                    answerState === "correct" ? colors.correctLight : colors.wrongLight,
+                  borderColor:
+                    answerState === "correct" ? colors.correct : colors.wrong,
+                },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name={answerState === "correct" ? "check-decagram" : "close-circle"}
+                size={18}
+                color={answerState === "correct" ? colors.correct : colors.wrong}
+              />
+              <Text
+                style={[
+                  styles.resultStatusText,
+                  { color: answerState === "correct" ? colors.correct : colors.wrong },
+                ]}
+              >
+                {answerState === "correct"
+                  ? "CORRECT ANSWER! +10 XP"
+                  : selectedIndex === -1
+                  ? "TIME EXPIRED! NO POINTS"
+                  : "WRONG ANSWER!"}
+              </Text>
+            </View>
+
             {currentQuestion.explanation && (
               <View
                 style={[
                   styles.explanationBox,
                   {
-                    backgroundColor:
-                      answerState === "correct" ? colors.correctLight : colors.wrongLight,
-                    borderColor:
-                      answerState === "correct" ? colors.correct : colors.wrong,
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
                   },
                 ]}
               >
                 <View style={styles.explanationHeaderRow}>
                   <Feather
-                    name={answerState === "correct" ? "check-circle" : "info"}
-                    size={16}
-                    color={answerState === "correct" ? colors.correct : colors.wrong}
+                    name="info"
+                    size={15}
+                    color={colors.accent}
                   />
                   <Text
                     style={[
                       styles.explanationTitle,
-                      { color: answerState === "correct" ? colors.correct : colors.wrong },
+                      { color: colors.foreground },
                     ]}
                   >
-                    {answerState === "correct" ? "Sharp! That's Correct" : "Did You Know?"}
+                    Naija Cultural Fact
                   </Text>
                 </View>
-                <Text style={[styles.explanationText, { color: colors.foreground }]}>
+                <Text style={[styles.explanationText, { color: colors.mutedForeground }]}>
                   {currentQuestion.explanation}
                 </Text>
               </View>
@@ -841,6 +906,22 @@ const styles = StyleSheet.create({
   },
   feedbackContainer: {
     marginTop: 4,
+  },
+  resultStatusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    marginBottom: 12,
+  },
+  resultStatusText: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.5,
   },
   explanationBox: {
     borderRadius: 16,
