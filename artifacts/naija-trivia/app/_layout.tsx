@@ -17,6 +17,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { AdminProvider } from "@/context/AdminContext";
 import { GameProvider, useGame } from "@/context/GameContext";
 import { NetworkProvider, useNetwork } from "@/context/NetworkContext";
 import { ThemeProvider } from "@/context/ThemeContext";
@@ -79,6 +80,7 @@ function RootLayoutNav() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="quiz" options={{ gestureEnabled: false, animation: "slide_from_bottom" }} />
       <Stack.Screen name="results" options={{ gestureEnabled: false, animation: "slide_from_bottom" }} />
+      <Stack.Screen name="admin" options={{ animation: "slide_from_right" }} />
     </Stack>
   );
 }
@@ -108,13 +110,15 @@ export default function RootLayout() {
               <GestureHandlerRootView style={{ flex: 1 }}>
                 <KeyboardProvider>
                   <AuthProvider>
-                    <GameProvider>
-                      {/* Reconnect sync watcher — needs auth + game context */}
-                      <ReconnectSync />
-                      {/* Floating offline/online banner — always on top */}
-                      <OfflineBanner />
-                      <RootLayoutNav />
-                    </GameProvider>
+                    <AdminProvider>
+                      <GameProvider>
+                        {/* Reconnect sync watcher — needs auth + game context */}
+                        <ReconnectSync />
+                        {/* Floating offline/online banner — always on top */}
+                        <OfflineBanner />
+                        <RootLayoutNav />
+                      </GameProvider>
+                    </AdminProvider>
                   </AuthProvider>
                 </KeyboardProvider>
               </GestureHandlerRootView>

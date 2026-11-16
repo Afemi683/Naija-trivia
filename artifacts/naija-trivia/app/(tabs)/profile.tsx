@@ -1,6 +1,7 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   Alert,
@@ -510,6 +511,48 @@ export default function ProfileScreen() {
           )}
         </View>
 
+        {/* Administration Portal */}
+        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>ADMINISTRATION & SYSTEM</Text>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            router.push("/admin");
+          }}
+          style={({ pressed }) => [
+            styles.adminCard,
+            {
+              backgroundColor: colors.card,
+              borderColor: pressed ? "#008751" : colors.border,
+              transform: [{ scale: pressed ? 0.985 : 1 }],
+            },
+          ]}
+        >
+          <LinearGradient
+            colors={["#00875115", "#05966905"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.adminCardGradient}
+          >
+            <View style={[styles.adminIconBadge, { backgroundColor: "#00875120" }]}>
+              <MaterialCommunityIcons name="shield-crown" size={24} color="#008751" />
+            </View>
+
+            <View style={styles.adminCardBody}>
+              <View style={styles.adminTitleRow}>
+                <Text style={[styles.adminTitle, { color: colors.foreground }]}>Admin Dashboard</Text>
+                <View style={[styles.adminPill, { backgroundColor: "#F59E0B20" }]}>
+                  <Text style={styles.adminPillText}>PIN PROTECTED</Text>
+                </View>
+              </View>
+              <Text style={[styles.adminDesc, { color: colors.mutedForeground }]}>
+                Manage questions bank, categories, user roles & live quiz engine settings
+              </Text>
+            </View>
+
+            <Feather name="chevron-right" size={20} color={colors.primary} />
+          </LinearGradient>
+        </Pressable>
+
         {/* Account / Session Actions */}
         <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>ACCOUNT</Text>
         {isGuest ? (
@@ -723,6 +766,61 @@ const styles = StyleSheet.create({
   timePillText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
+  },
+
+  /* Admin Card */
+  adminCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: "hidden",
+    marginBottom: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  adminCardGradient: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 16,
+    gap: 14,
+  },
+  adminIconBadge: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  adminCardBody: {
+    flex: 1,
+  },
+  adminTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4,
+  },
+  adminTitle: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+  },
+  adminPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  adminPillText: {
+    color: "#D97706",
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.5,
+  },
+  adminDesc: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 17,
   },
 
   /* Actions */

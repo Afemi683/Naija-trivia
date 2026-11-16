@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAdmin } from "@/context/AdminContext";
 import { useNetwork } from "@/context/NetworkContext";
 import { getOfflineQuestions } from "@/data/offline-questions";
 import { CATEGORIES, Category, Question, getRandomQuestions } from "@/data/questions";
@@ -108,17 +109,20 @@ function AnswerOption({
 export default function QuizScreen() {
   const { category } = useLocalSearchParams<{ category: Category }>();
   const { isOnline } = useNetwork();
+  const { getRandomQuestions: getAdminQuestions, settings } = useAdmin();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
 
   const cat = category ?? "history";
   const catInfo = CATEGORIES[cat] ?? CATEGORIES.history;
+  const timerDuration = settings?.timerSeconds ?? TIMER_SECONDS;
+  const roundQuestionsCount = settings?.questionsPerRound ?? QUESTION_COUNT;
 
-  // Online: full random pool (200 questions). Offline: fixed 10-question bank.
+  // Online: dynamic pool from admin / custom question bank. Offline: fixed 10-question bank.
   const [questions] = useState<Question[]>(() =>
     isOnline
-      ? getRandomQuestions(cat, QUESTION_COUNT)
+      ? getAdminQuestions(cat, roundQuestionsCount)
       : getOfflineQuestions(cat)
   );
 
@@ -128,7 +132,7 @@ export default function QuizScreen() {
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(TIMER_SECONDS);
+  const [timeLeft, setTimeLeft] = useState(timerDuration);
   const [startTime] = useState(Date.now());
   const [sfxMuted, setSfxMuted] = useState(soundEffects.getSfxMuted());
   const [musicPlaying, setMusicPlaying] = useState(soundEffects.getMusicPlaying());
@@ -222,11 +226,11 @@ export default function QuizScreen() {
       setCurrentIndex(nextIndex);
       setSelectedIndex(null);
       setAnswerState("unanswered");
-      setTimeLeft(TIMER_SECONDS);
+      setTimeLeft(timerDuration);
       setHiddenOptions([]);
       timerAnim.setValue(1);
     }
-  }, [currentIndex, questions.length, score, maxStreak, cat, startTime, timerAnim, isOnline]);
+  }, [currentIndex, questions.length, score, maxStreak, cat, startTime, timerAnim, isOnline, timerDuration]);
 
   // Timer countdown
   useEffect(() => {
@@ -434,61 +438,63 @@ export default function QuizScreen() {
         </View>
 
         {/* Lifelines Bar (Game Feature) */}
-        <View style={styles.lifelinesBar}>
-          <Pressable
-            onPress={useFiftyFifty}
-            disabled={fiftyFiftyUsed || answerState !== "unanswered"}
-            style={[
-              styles.lifelineBtn,
-              {
-                backgroundColor: colors.card,
-                borderColor: fiftyFiftyUsed ? colors.border : colors.primary,
-                opacity: fiftyFiftyUsed ? 0.45 : 1,
-              },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="circle-half-full"
-              size={15}
-              color={fiftyFiftyUsed ? colors.mutedForeground : colors.primary}
-            />
-            <Text
+        {settings?.lifelinesEnabled !== false && (
+          <View style={styles.lifelinesBar}>
+            <Pressable
+              onPress={useFiftyFifty}
+              disabled={fiftyFiftyUsed || answerState !== "unanswered"}
               style={[
-                styles.lifelineText,
-                { color: fiftyFiftyUsed ? colors.mutedForeground : colors.primary },
+                styles.lifelineBtn,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: fiftyFiftyUsed ? colors.border : colors.primary,
+                  opacity: fiftyFiftyUsed ? 0.45 : 1,
+                },
               ]}
             >
-              50:50 Lifeline
-            </Text>
-          </Pressable>
+              <MaterialCommunityIcons
+                name="circle-half-full"
+                size={15}
+                color={fiftyFiftyUsed ? colors.mutedForeground : colors.primary}
+              />
+              <Text
+                style={[
+                  styles.lifelineText,
+                  { color: fiftyFiftyUsed ? colors.mutedForeground : colors.primary },
+                ]}
+              >
+                50:50 Lifeline
+              </Text>
+            </Pressable>
 
-          <Pressable
-            onPress={useTimeFreeze}
-            disabled={freezeUsed || answerState !== "unanswered"}
-            style={[
-              styles.lifelineBtn,
-              {
-                backgroundColor: colors.card,
-                borderColor: freezeUsed ? colors.border : colors.accent,
-                opacity: freezeUsed ? 0.45 : 1,
-              },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="timer-sand"
-              size={15}
-              color={freezeUsed ? colors.mutedForeground : colors.accent}
-            />
-            <Text
+            <Pressable
+              onPress={useTimeFreeze}
+              disabled={freezeUsed || answerState !== "unanswered"}
               style={[
-                styles.lifelineText,
-                { color: freezeUsed ? colors.mutedForeground : colors.accent },
+                styles.lifelineBtn,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: freezeUsed ? colors.border : colors.accent,
+                  opacity: freezeUsed ? 0.45 : 1,
+                },
               ]}
             >
-              +10s Freeze
-            </Text>
-          </Pressable>
-        </View>
+              <MaterialCommunityIcons
+                name="timer-sand"
+                size={15}
+                color={freezeUsed ? colors.mutedForeground : colors.accent}
+              />
+              <Text
+                style={[
+                  styles.lifelineText,
+                  { color: freezeUsed ? colors.mutedForeground : colors.accent },
+                ]}
+              >
+                +10s Freeze
+              </Text>
+            </Pressable>
+          </View>
+        )}
 
         {/* Question Card */}
         <Animated.View
