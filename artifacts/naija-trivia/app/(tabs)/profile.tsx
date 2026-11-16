@@ -5,12 +5,15 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   Alert,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -233,11 +236,16 @@ export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
-  const { user, role, isAdmin, isGuest, isOfflineGuest, logout } = useAuth();
+  const { user, role, isAdmin, isGuest, isOfflineGuest, logout, updateProfile } = useAuth();
   const { leaderboard, daily, pendingSyncCount } = useGame();
   const { isOnline } = useNetwork();
   const notif = useNotifications();
   const [isSoundMuted, setIsSoundMuted] = useState(soundEffects.getSfxMuted());
+
+  // Edit Name Modal State
+  const [isEditNameModalOpen, setIsEditNameModalOpen] = useState(false);
+  const [editNameInput, setEditNameInput] = useState(user?.name ?? "");
+  const [isSavingName, setIsSavingName] = useState(false);
 
   const topPad = isWeb ? 40 : insets.top;
   const botPad = (isWeb ? 34 : insets.bottom) + TAB_BAR_H;
@@ -325,9 +333,23 @@ export default function ProfileScreen() {
           )}
 
           <View style={styles.identityBody}>
-            <Text style={[styles.displayName, { color: colors.foreground }]}>
-              {isGuest ? guestLabel : user?.name}
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Text style={[styles.displayName, { color: colors.foreground }]}>
+                {isGuest ? guestLabel : user?.name}
+              </Text>
+              {!isGuest && !!user && (
+                <Pressable
+                  onPress={() => {
+                    setEditNameInput(user.name);
+                    setIsEditNameModalOpen(true);
+                  }}
+                  hitSlop={10}
+                  style={[styles.editIconBadge, { backgroundColor: colors.primaryLight }]}
+                >
+                  <Feather name="edit-2" size={12} color={colors.primary} />
+                </Pressable>
+              )}
+            </View>
             <Text style={[styles.emailText, { color: colors.mutedForeground }]}>
               {isGuest ? guestDesc : user?.email}
             </Text>
@@ -595,6 +617,60 @@ export default function ProfileScreen() {
           Naija Trivia · SDK 58 · {isOnline ? "Live Connected" : "Local Mode"}
         </Text>
       </ScrollView>
+
+      {/* Edit Profile Name Modal */}
+      <Modal visible={isEditNameModalOpen} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.foreground }]}>Edit Scholar Name</Text>
+              <Pressable onPress={() => setIsEditNameModalOpen(false)}>
+                <Feather name="x" size={20} color={colors.foreground} />
+              </Pressable>
+            </View>
+
+            <Text style={[styles.modalSub, { color: colors.mutedForeground }]}>
+              This display name appears on your leaderboard entries and scholar badges.
+            </Text>
+
+            <TextInput
+              style={[
+                styles.modalInput,
+                { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground },
+              ]}
+              value={editNameInput}
+              onChangeText={setEditNameInput}
+              placeholder="e.g. Chinua Achebe"
+              placeholderTextColor={colors.mutedForeground}
+            />
+
+            <TouchableOpacity
+              onPress={async () => {
+                if (!editNameInput.trim()) {
+                  Alert.alert("Name Required", "Please enter a display name.");
+                  return;
+                }
+                setIsSavingName(true);
+                try {
+                  await updateProfile({ name: editNameInput.trim() });
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  setIsEditNameModalOpen(false);
+                } catch {
+                  Alert.alert("Error", "Could not update name.");
+                } finally {
+                  setIsSavingName(false);
+                }
+              }}
+              disabled={isSavingName}
+              style={[styles.modalSubmitBtn, { backgroundColor: colors.primary }]}
+            >
+              <Text style={styles.modalSubmitText}>
+                {isSavingName ? "Saving..." : "Save Display Name"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -870,5 +946,69 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     marginTop: 8,
     marginBottom: 16,
+  },
+
+  /* Edit Profile Name Modal */
+  editIconBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
+  },
+  modalSub: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 18,
+    marginBottom: 16,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    fontFamily: "Inter_500Medium",
+    marginBottom: 20,
+  },
+  modalSubmitBtn: {
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalSubmitText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
   },
 });

@@ -5,7 +5,9 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,6 +18,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { supabase } from "@/lib/supabase";
 
 type Colors = ReturnType<typeof useColors>;
 
@@ -166,14 +169,26 @@ export default function LoginScreen() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Forgot Password Modal State
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSubmitting, setForgotSubmitting] = useState(false);
+
   const handleSubmit = async () => {
     setError(null);
-    if (mode === "register" && !name.trim()) {
-      setError("Please enter your name");
-      return;
+    if (mode === "register") {
+      if (!name.trim()) {
+        setError("Please enter your full name");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Passwords do not match");
+        return;
+      }
     }
     if (!email.trim()) {
       setError("Please enter your email");
@@ -194,6 +209,28 @@ export default function LoginScreen() {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!forgotEmail.trim()) {
+      Alert.alert("Missing Email", "Please enter your registered email address.");
+      return;
+    }
+    setForgotSubmitting(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim());
+      if (error) throw error;
+      Alert.alert(
+        "Reset Link Sent",
+        `We have sent a password recovery link to ${forgotEmail}. Please check your inbox.`
+      );
+      setShowForgotModal(false);
+      setForgotEmail("");
+    } catch (err: any) {
+      Alert.alert("Error", err.message || "Failed to send reset link.");
+    } finally {
+      setForgotSubmitting(false);
     }
   };
 
@@ -242,9 +279,9 @@ export default function LoginScreen() {
               <MaterialCommunityIcons name="lightning-bolt" size={32} color={colors.accent} />
             </View>
 
-            <Text style={[styles.appTitle, { color: colors.foreground }]}>Naija Quiz Whiz</Text>
+            <Text style={[styles.appTitle, { color: colors.foreground }]}>Naija Trivia</Text>
             <Text style={[styles.appTagline, { color: colors.mutedForeground }]}>
-              Master Nigeria's history, culture, geography & politics
+              Learn Nigeria. Play. Compete.
             </Text>
           </View>
 
@@ -300,6 +337,29 @@ export default function LoginScreen() {
                 colors={colors}
               />
 
+              {mode === "register" && (
+                <FormInput
+                  label="Confirm Password"
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  placeholder="Repeat your password"
+                  secureTextEntry
+                  icon="lock"
+                  colors={colors}
+                />
+              )}
+
+              {mode === "login" && (
+                <TouchableOpacity
+                  style={{ alignSelf: "flex-end", marginTop: 4, marginBottom: 8 }}
+                  onPress={() => setShowForgotModal(true)}
+                >
+                  <Text style={{ fontSize: 13, color: colors.primary, fontFamily: "Inter_600SemiBold" }}>
+                    Forgot Password?
+                  </Text>
+                </TouchableOpacity>
+              )}
+
               {error && (
                 <View style={[styles.errorBox, { backgroundColor: colors.destructive + "15", borderColor: colors.destructive + "35" }]}>
                   <Feather name="alert-circle" size={15} color={colors.destructive} />
@@ -314,7 +374,7 @@ export default function LoginScreen() {
                 style={styles.submitBtnWrap}
               >
                 <LinearGradient
-                  colors={["#008751", "#059669"]}
+                  colors={["#145C3A", "#238451"]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={[styles.submitBtn, isSubmitting && { opacity: 0.7 }]}
@@ -328,6 +388,12 @@ export default function LoginScreen() {
                   )}
                 </LinearGradient>
               </TouchableOpacity>
+
+              {mode === "register" && (
+                <Text style={{ fontSize: 11, color: colors.mutedForeground, textAlign: "center", marginTop: 8 }}>
+                  By creating an account, you agree to Naija Trivia's Terms of Service and Privacy Policy.
+                </Text>
+              )}
             </View>
 
             {/* Social Options */}
@@ -379,6 +445,54 @@ export default function LoginScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Forgot Password Modal */}
+      <Modal visible={showForgotModal} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.foreground }]}>Reset Password</Text>
+              <Pressable onPress={() => setShowForgotModal(false)}>
+                <Feather name="x" size={20} color={colors.foreground} />
+              </Pressable>
+            </View>
+
+            <Text style={[styles.modalSub, { color: colors.mutedForeground }]}>
+              Enter your registered email address to receive password recovery instructions.
+            </Text>
+
+            <FormInput
+              label="Account Email"
+              value={forgotEmail}
+              onChangeText={setForgotEmail}
+              placeholder="e.g. scholar@example.com"
+              keyboardType="email-address"
+              icon="mail"
+              colors={colors}
+            />
+
+            <TouchableOpacity
+              onPress={handleForgotPassword}
+              disabled={forgotSubmitting}
+              activeOpacity={0.88}
+              style={{ marginTop: 16 }}
+            >
+              <LinearGradient
+                colors={["#145C3A", "#238451"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={[styles.submitBtn, forgotSubmitting && { opacity: 0.7 }]}
+              >
+                {forgotSubmitting ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.submitBtnText}>Send Recovery Link</Text>
+                )}
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -612,5 +726,34 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "Inter_400Regular",
     textAlign: "center",
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+    gap: 12,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
+  },
+  modalSub: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 18,
   },
 });

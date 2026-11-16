@@ -17,10 +17,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAdmin } from "@/context/AdminContext";
+import { useAuth } from "@/context/AuthContext";
 import { useNetwork } from "@/context/NetworkContext";
 import { getOfflineQuestions } from "@/data/offline-questions";
 import { CATEGORIES, Category, Question, getRandomQuestions } from "@/data/questions";
 import { useColors } from "@/hooks/useColors";
+import { supabase } from "@/lib/supabase";
 import soundEffects from "@/services/SoundEffects";
 
 const QUESTION_COUNT = 10;
@@ -109,6 +111,7 @@ function AnswerOption({
 export default function QuizScreen() {
   const { category } = useLocalSearchParams<{ category: Category }>();
   const { isOnline } = useNetwork();
+  const { user, isGuest } = useAuth();
   const { getRandomQuestions: getAdminQuestions, settings } = useAdmin();
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -118,6 +121,9 @@ export default function QuizScreen() {
   const catInfo = CATEGORIES[cat] ?? CATEGORIES.history;
   const timerDuration = settings?.timerSeconds ?? TIMER_SECONDS;
   const roundQuestionsCount = settings?.questionsPerRound ?? QUESTION_COUNT;
+
+  // Supabase RPC Quiz Session tracking
+  const sessionIdRef = useRef<string | null>(null);
 
   // Online: dynamic pool from admin / custom question bank. Offline: fixed 10-question bank.
   const [questions] = useState<Question[]>(() =>
@@ -136,6 +142,30 @@ export default function QuizScreen() {
   const [startTime] = useState(Date.now());
   const [sfxMuted, setSfxMuted] = useState(soundEffects.getSfxMuted());
   const [musicPlaying, setMusicPlaying] = useState(soundEffects.getMusicPlaying());
+
+  // Initialize verified session on Supabase when online & authenticated
+  useEffect(() => {
+    let isMounted = true;
+    async function initSession() {
+      if (!isOnline || !user || isGuest) return;
+      try {
+        const { data, error } = await supabase.rpc("create_quiz_session", {
+          p_category_id: cat,
+          p_total_questions: roundQuestionsCount,
+          p_quiz_mode: "timed",
+        });
+        if (!error && data && isMounted) {
+          sessionIdRef.current = (data as any)?.sessionId ?? null;
+        }
+      } catch {
+        // Seamless fallback to client quiz mode
+      }
+    }
+    initSession();
+    return () => {
+      isMounted = false;
+    };
+  }, [isOnline, user, isGuest, cat, roundQuestionsCount]);
 
   useEffect(() => {
     const unsub = soundEffects.subscribe(() => {
@@ -187,6 +217,20 @@ export default function QuizScreen() {
       setSelectedIndex(timedOut ? -1 : idx);
       setAnswerState(isCorrect ? "correct" : "wrong");
 
+      // Record answer to server-side session if active
+      if (sessionIdRef.current && user && !isGuest) {
+        Promise.resolve(
+          supabase.rpc("submit_quiz_answer", {
+            p_session_id: sessionIdRef.current,
+            p_question_id: currentQuestion.id,
+            p_selected_option_id: timedOut ? "timeout" : (currentQuestion.options[idx] || "unanswered"),
+            p_time_taken: Math.max(0, timerDuration - timeLeft),
+          })
+        ).catch(() => {
+          // Non-blocking sync error handling
+        });
+      }
+
       if (isCorrect) {
         setScore((s) => s + 1);
         const newStreak = streak + 1;
@@ -203,13 +247,28 @@ export default function QuizScreen() {
         soundEffects.playWrong();
       }
     },
-    [answerState, currentQuestion, stopTimer, streak]
+    [answerState, currentQuestion, stopTimer, streak, user, isGuest, timerDuration, timeLeft]
   );
 
   const advanceQuestion = useCallback(() => {
     const nextIndex = currentIndex + 1;
     if (nextIndex >= questions.length) {
       const elapsed = Date.now() - startTime;
+
+      // Complete session on Supabase server
+      if (sessionIdRef.current && user && !isGuest) {
+        Promise.resolve(
+          supabase.rpc("complete_quiz_session", {
+            p_session_id: sessionIdRef.current,
+            p_score: score,
+            p_total_questions: questions.length,
+            p_correct: score,
+            p_incorrect: Math.max(0, questions.length - score),
+            p_duration_seconds: Math.round(elapsed / 1000),
+          })
+        ).catch(() => {});
+      }
+
       router.replace({
         pathname: "/results",
         params: {
@@ -230,7 +289,7 @@ export default function QuizScreen() {
       setHiddenOptions([]);
       timerAnim.setValue(1);
     }
-  }, [currentIndex, questions.length, score, maxStreak, cat, startTime, timerAnim, isOnline, timerDuration]);
+  }, [currentIndex, questions.length, score, maxStreak, cat, startTime, timerAnim, isOnline, timerDuration, user, isGuest]);
 
   // Timer countdown
   useEffect(() => {

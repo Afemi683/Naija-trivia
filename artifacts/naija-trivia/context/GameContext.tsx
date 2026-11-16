@@ -67,7 +67,7 @@ const DAILY_KEY = "naija_trivia_daily";
 
 const DEFAULT_DAILY: DailyState = { streak: 0, longestStreak: 0, history: [] };
 
-/** Push entries directly to Supabase `scores` table. Returns true on success. */
+/** Push entries directly to Supabase tables (`quiz_attempts` and `scores`). Returns true on success. */
 async function pushScoresToSupabase(
   entries: LeaderboardEntry[]
 ): Promise<boolean> {
@@ -84,6 +84,33 @@ async function pushScoresToSupabase(
       user?.email?.split("@")[0] ??
       "Player";
 
+    let success = false;
+
+    // 1. If signed in, sync to verified quiz_attempts table
+    if (user?.id) {
+      try {
+        const attempts = entries.map((e) => ({
+          user_id: user.id,
+          category_id: e.category,
+          score: e.score,
+          total_questions: e.totalQuestions,
+          correct_answers: e.score,
+          incorrect_answers: Math.max(0, e.totalQuestions - e.score),
+          accuracy: e.totalQuestions > 0 ? Math.round((e.score / e.totalQuestions) * 100) : 0,
+          duration_seconds: Math.round(e.timeMs / 1000),
+          xp_earned: e.score * 10,
+          verification_status: e.offlineMode ? "unverified_offline" : "verified",
+        }));
+        const { error: attemptErr } = await supabase.from("quiz_attempts").insert(attempts);
+        if (!attemptErr) {
+          success = true;
+        }
+      } catch {
+        // Fallback to scores table
+      }
+    }
+
+    // 2. Also sync to scores table (public leaderboard table)
     const rows = entries.map((e) => ({
       user_id: user?.id ?? null,
       user_name: userName,
@@ -94,8 +121,12 @@ async function pushScoresToSupabase(
       time_ms: e.timeMs,
     }));
 
-    const { error } = await supabase.from("scores").insert(rows);
-    return !error;
+    const { error: scoreErr } = await supabase.from("scores").insert(rows);
+    if (!scoreErr) {
+      success = true;
+    }
+
+    return success;
   } catch {
     return false;
   }

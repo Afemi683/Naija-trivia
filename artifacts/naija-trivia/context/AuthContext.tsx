@@ -35,6 +35,7 @@ interface AuthContextValue {
   /** Attempt to refresh session (called on reconnect). */
   tryRestoreSession: () => Promise<void>;
   refetchRole: () => Promise<UserRole>;
+  updateProfile: (updates: { name?: string; avatarUrl?: string }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -294,6 +295,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [syncStore]);
 
+  const updateProfile = useCallback(
+    async (updates: { name?: string; avatarUrl?: string }) => {
+      if (!user) return;
+      const updatedUser: AuthUser = {
+        ...user,
+        name: updates.name ?? user.name,
+        avatarUrl: updates.avatarUrl ?? user.avatarUrl,
+      };
+      syncStore(updatedUser, role, isGuest, isOfflineGuest, false);
+      await AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(updatedUser));
+
+      try {
+        await supabase
+          .from("profiles")
+          .update({
+            name: updates.name,
+            avatar_url: updates.avatarUrl,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", user.id);
+      } catch (e) {
+        console.warn("Could not sync profile name to Supabase:", e);
+      }
+    },
+    [user, role, isGuest, isOfflineGuest, syncStore]
+  );
+
   const isAdmin = role === "admin";
   const isModerator = role === "moderator" || role === "admin";
 
@@ -313,6 +341,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         continueAsGuest,
         tryRestoreSession,
         refetchRole,
+        updateProfile,
       }}
     >
       {children}

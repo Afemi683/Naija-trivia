@@ -76,17 +76,17 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="daily"
+        name="explore"
         options={{
-          title: "Daily",
+          title: "Explore",
           tabBarIcon: ({ color, size, focused }: any) => (
             <TabIcon
-              iconType="mci"
-              name={focused ? "lightning-bolt" : "lightning-bolt-outline"}
+              iconType="feather"
+              name="compass"
               size={size}
               color={color}
               focused={focused}
-              activeColor={colors.accent}
+              activeColor={colors.primary}
             />
           ),
         }}
@@ -108,6 +108,22 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="achievements"
+        options={{
+          title: "Badges",
+          tabBarIcon: ({ color, size, focused }: any) => (
+            <TabIcon
+              iconType="feather"
+              name="award"
+              size={size}
+              color={color}
+              focused={focused}
+              activeColor={colors.primary}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: "Profile",
@@ -121,6 +137,12 @@ export default function TabsLayout() {
               activeColor={colors.primary}
             />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="daily"
+        options={{
+          href: null, // Hidden from bottom bar, accessible via navigation
         }}
       />
     </Tabs>

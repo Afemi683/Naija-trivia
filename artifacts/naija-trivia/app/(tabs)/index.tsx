@@ -248,7 +248,7 @@ function StatsBar() {
         <View style={styles.emptyStatsContent}>
           <Text style={[styles.emptyStatsTitle, { color: colors.foreground }]}>Your Trivia Quest Begins</Text>
           <Text style={[styles.emptyStatsText, { color: colors.mutedForeground }]}>
-            Play any quiz to track accuracy, win streaks, and earn scholar badges!
+            Play your first quiz to start tracking your progress!
           </Text>
         </View>
       </View>
@@ -538,16 +538,16 @@ export default function HomeScreen() {
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <View style={styles.flagBadge}>
-              <View style={[styles.flagDot, { backgroundColor: "#008751" }]} />
+              <View style={[styles.flagDot, { backgroundColor: "#145C3A" }]} />
               <View style={[styles.flagDot, { backgroundColor: "#FFFFFF" }]} />
-              <View style={[styles.flagDot, { backgroundColor: "#008751" }]} />
-              <Text style={[styles.flagText, { color: colors.primary }]}>NAIJA QUIZ WHIZ</Text>
+              <View style={[styles.flagDot, { backgroundColor: "#145C3A" }]} />
+              <Text style={[styles.flagText, { color: colors.primary }]}>NAIJA TRIVIA</Text>
             </View>
             <Text style={[styles.greetingText, { color: colors.foreground }]}>
               {greeting}, {displayName}! 👋
             </Text>
             <Text style={[styles.appSubtitle, { color: colors.mutedForeground }]}>
-              {isOnline ? "Master Nigerian heritage, places & culture" : "Offline mode active · All categories ready"}
+              {isOnline ? "Learn Nigeria. Play. Compete." : "Offline practice mode · All categories ready"}
             </Text>
           </View>
 
