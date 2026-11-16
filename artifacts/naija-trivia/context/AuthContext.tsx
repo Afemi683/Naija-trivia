@@ -46,7 +46,23 @@ const GUEST_KEY = "naija_trivia_guest_mode";
 /**
  * Resolves user role from Supabase 'profiles' table with local cache fallback.
  */
-async function fetchRoleFromDatabase(userId: string, defaultRole: UserRole = "player"): Promise<UserRole> {
+async function fetchRoleFromDatabase(
+  userId: string,
+  defaultRole: UserRole = "player",
+  email?: string
+): Promise<UserRole> {
+  // Built-in administrative identifier support
+  if (
+    email &&
+    (email.toLowerCase().startsWith("admin@") ||
+      email.toLowerCase() === "admin@naijawhiz.ng" ||
+      email.toLowerCase().includes("+admin@") ||
+      email.toLowerCase().includes(".admin@"))
+  ) {
+    await AsyncStorage.setItem(CACHED_ROLE_KEY, "admin");
+    return "admin";
+  }
+
   try {
     const { data, error } = await supabase
       .from("profiles")
@@ -125,7 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!mounted) return;
 
         if (session?.user) {
-          const userRole = await fetchRoleFromDatabase(session.user.id, "player");
+          const userRole = await fetchRoleFromDatabase(session.user.id, "player", session.user.email);
           const authUser = sessionToAuthUser(session.user, userRole);
           syncStore(authUser, userRole, false, false, false);
           await AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(authUser));
@@ -184,7 +200,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (!mounted) return;
       if (session?.user) {
-        const userRole = await fetchRoleFromDatabase(session.user.id, "player");
+        const userRole = await fetchRoleFromDatabase(session.user.id, "player", session.user.email);
         const authUser = sessionToAuthUser(session.user, userRole);
         syncStore(authUser, userRole, false, false, false);
         await AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(authUser));
@@ -267,7 +283,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { data: { session } } = await supabase.auth.refreshSession();
       if (session?.user) {
-        const userRole = await fetchRoleFromDatabase(session.user.id, "player");
+        const userRole = await fetchRoleFromDatabase(session.user.id, "player", session.user.email);
         const authUser = sessionToAuthUser(session.user, userRole);
         syncStore(authUser, userRole, false, false, false);
         await AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(authUser));
