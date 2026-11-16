@@ -135,33 +135,6 @@ function FormInput({
   );
 }
 
-function SocialButton({
-  label,
-  icon,
-  bgColor,
-  textColor,
-  borderColor,
-  onPress,
-}: {
-  label: string;
-  icon: React.ReactNode;
-  bgColor: string;
-  textColor: string;
-  borderColor: string;
-  onPress: () => void;
-}) {
-  return (
-    <TouchableOpacity
-      style={[styles.socialBtn, { backgroundColor: bgColor, borderColor }]}
-      onPress={onPress}
-      activeOpacity={0.85}
-    >
-      <View style={styles.socialBtnIcon}>{icon}</View>
-      <Text style={[styles.socialBtnText, { color: textColor }]}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
-
 export default function LoginScreen() {
   const colors = useColors();
   const { login, register, continueAsGuest } = useAuth();
@@ -237,22 +210,6 @@ export default function LoginScreen() {
   const switchMode = (m: "login" | "register") => {
     setMode(m);
     setError(null);
-  };
-
-  const handleGoogleAuth = () => {
-    Alert.alert(
-      "Google Sign-In",
-      "Google Sign-In will be available in the next release. For now, create an account with your email or continue as Guest!",
-      [{ text: "OK" }]
-    );
-  };
-
-  const handleAppleAuth = () => {
-    Alert.alert(
-      "Apple Sign-In",
-      "Apple Sign-In is coming soon. Please sign in with your email or continue as Guest!",
-      [{ text: "OK" }]
-    );
   };
 
   return (
@@ -394,34 +351,6 @@ export default function LoginScreen() {
                   By creating an account, you agree to Naija Trivia's Terms of Service and Privacy Policy.
                 </Text>
               )}
-            </View>
-
-            {/* Social Options */}
-            <View style={styles.socialDividerRow}>
-              <View style={[styles.socialDividerLine, { backgroundColor: colors.border }]} />
-              <Text style={[styles.socialDividerText, { color: colors.mutedForeground }]}>
-                or continue with
-              </Text>
-              <View style={[styles.socialDividerLine, { backgroundColor: colors.border }]} />
-            </View>
-
-            <View style={styles.socialRow}>
-              <SocialButton
-                label="Google"
-                icon={<Text style={styles.googleG}>G</Text>}
-                bgColor={colors.card}
-                textColor={colors.foreground}
-                borderColor={colors.border}
-                onPress={handleGoogleAuth}
-              />
-              <SocialButton
-                label="Apple"
-                icon={<Feather name="command" size={16} color={colors.foreground} />}
-                bgColor={colors.card}
-                textColor={colors.foreground}
-                borderColor={colors.border}
-                onPress={handleAppleAuth}
-              />
             </View>
           </View>
 
@@ -652,49 +581,6 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_700Bold",
     color: "#FFFFFF",
     letterSpacing: 0.3,
-  },
-
-  socialDividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginVertical: 18,
-  },
-  socialDividerLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-  },
-  socialDividerText: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-  },
-
-  socialRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  socialBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  socialBtnIcon: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  googleG: {
-    fontSize: 16,
-    fontFamily: "Inter_700Bold",
-    color: "#4285F4",
-  },
-  socialBtnText: {
-    fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
   },
 
   /* Guest Section */

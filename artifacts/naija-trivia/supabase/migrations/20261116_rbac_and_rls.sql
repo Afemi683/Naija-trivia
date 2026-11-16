@@ -5,10 +5,9 @@
 -- It configures Role-Based Access Control and locks down administrative tables.
 -- ==============================================================================
 
--- 1. PROFILES TABLE & ROLE COLUMN
+-- 1. PROFILES TABLE & ROLE COLUMN (1:1 with auth.users - email lives in auth.users)
 create table if not exists public.profiles (
   id uuid references auth.users(id) on delete cascade primary key,
-  email text,
   name text,
   role text default 'player' not null check (role in ('guest', 'player', 'moderator', 'admin')),
   avatar_url text,
@@ -19,6 +18,14 @@ create table if not exists public.profiles (
   created_at timestamp with time zone default timezone('utc'::text, now()) not null,
   updated_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
+
+-- Safely remove redundant email column from profiles if existing
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'email') then
+    alter table public.profiles drop column email;
+  end if;
+end $$;
 
 -- Ensure the 'role' column exists if profiles table was created prior
 do $$
@@ -228,11 +235,10 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, email, name, role)
+  insert into public.profiles (id, name, role)
   values (
     new.id,
-    new.email,
-    coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
+    coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1), 'Player'),
     'player'
   )
   on conflict (id) do nothing;

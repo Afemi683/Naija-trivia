@@ -246,11 +246,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (error) throw new Error(error.message);
 
       if (data.user) {
-        // Ensure profile row exists in Supabase
+        // Ensure profile row exists in Supabase (1:1 with auth.users, email lives in auth.users)
         try {
           await supabase.from("profiles").upsert({
             id: data.user.id,
-            email,
             name,
             role: "player",
             updated_at: new Date().toISOString(),

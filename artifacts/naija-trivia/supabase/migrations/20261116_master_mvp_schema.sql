@@ -5,10 +5,9 @@
 -- dropping user data or failing on existing structures.
 -- ==============================================================================
 
--- 1. USER PROFILES (Strict 1:1 with auth.users)
+-- 1. USER PROFILES (Strict 1:1 with auth.users - email lives in auth.users)
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  email text,
   name text,
   role text default 'player' not null check (role in ('guest', 'player', 'moderator', 'admin')),
   avatar_url text,
@@ -22,6 +21,14 @@ create table if not exists public.profiles (
   created_at timestamp with time zone default timezone('utc'::text, now()) not null,
   updated_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
+
+-- Safely remove redundant email column from profiles if existing
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'email') then
+    alter table public.profiles drop column email;
+  end if;
+end $$;
 
 -- Safely add missing columns to profiles if already existing
 do $$
@@ -505,3 +512,28 @@ begin
   );
 end;
 $$;
+
+-- ==============================================================================
+-- 14. AUTOMATIC 1:1 PROFILE TRIGGER ON AUTH.SIGNUP
+-- ==============================================================================
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  insert into public.profiles (id, name, role)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1), 'Player'),
+    'player'
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
