@@ -233,7 +233,7 @@ export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
-  const { user, isGuest, isOfflineGuest, logout } = useAuth();
+  const { user, role, isAdmin, isGuest, isOfflineGuest, logout } = useAuth();
   const { leaderboard, daily, pendingSyncCount } = useGame();
   const { isOnline } = useNetwork();
   const notif = useNotifications();
@@ -511,47 +511,53 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        {/* Administration Portal */}
-        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>ADMINISTRATION & SYSTEM</Text>
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            router.push("/admin");
-          }}
-          style={({ pressed }) => [
-            styles.adminCard,
-            {
-              backgroundColor: colors.card,
-              borderColor: pressed ? "#008751" : colors.border,
-              transform: [{ scale: pressed ? 0.985 : 1 }],
-            },
-          ]}
-        >
-          <LinearGradient
-            colors={["#00875115", "#05966905"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.adminCardGradient}
-          >
-            <View style={[styles.adminIconBadge, { backgroundColor: "#00875120" }]}>
-              <MaterialCommunityIcons name="shield-crown" size={24} color="#008751" />
-            </View>
-
-            <View style={styles.adminCardBody}>
-              <View style={styles.adminTitleRow}>
-                <Text style={[styles.adminTitle, { color: colors.foreground }]}>Admin Dashboard</Text>
-                <View style={[styles.adminPill, { backgroundColor: "#F59E0B20" }]}>
-                  <Text style={styles.adminPillText}>PIN PROTECTED</Text>
+        {/* Administration Portal - Strictly Hidden from Guest Mode and Non-Admins */}
+        {!isGuest && !!user && isAdmin && (
+          <>
+            <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
+              ADMINISTRATION & SYSTEM
+            </Text>
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                router.push("/admin");
+              }}
+              style={({ pressed }) => [
+                styles.adminCard,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: pressed ? "#008751" : colors.border,
+                  transform: [{ scale: pressed ? 0.985 : 1 }],
+                },
+              ]}
+            >
+              <LinearGradient
+                colors={["#00875115", "#05966905"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.adminCardGradient}
+              >
+                <View style={[styles.adminIconBadge, { backgroundColor: "#00875120" }]}>
+                  <MaterialCommunityIcons name="shield-crown" size={24} color="#008751" />
                 </View>
-              </View>
-              <Text style={[styles.adminDesc, { color: colors.mutedForeground }]}>
-                Manage questions bank, categories, user roles & live quiz engine settings
-              </Text>
-            </View>
 
-            <Feather name="chevron-right" size={20} color={colors.primary} />
-          </LinearGradient>
-        </Pressable>
+                <View style={styles.adminCardBody}>
+                  <View style={styles.adminTitleRow}>
+                    <Text style={[styles.adminTitle, { color: colors.foreground }]}>Admin Dashboard</Text>
+                    <View style={[styles.adminPill, { backgroundColor: "#F59E0B20" }]}>
+                      <Text style={styles.adminPillText}>PIN PROTECTED</Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.adminDesc, { color: colors.mutedForeground }]}>
+                    Manage questions bank, categories, user roles & live quiz engine settings
+                  </Text>
+                </View>
+
+                <Feather name="chevron-right" size={20} color={colors.primary} />
+              </LinearGradient>
+            </Pressable>
+          </>
+        )}
 
         {/* Account / Session Actions */}
         <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>ACCOUNT</Text>
