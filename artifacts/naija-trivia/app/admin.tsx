@@ -32,6 +32,11 @@ import {
 
 type AdminModularTab = "overview" | "questions" | "categories" | "sync" | "users";
 
+interface FeedbackNotice {
+  type: "success" | "info" | "warning";
+  text: string;
+}
+
 export default function AdminScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -56,19 +61,36 @@ export default function AdminScreen() {
     resetSettings,
   } = useAdmin();
 
-  // Navigation Guard: Strict RBAC check
+  // Navigation Guard: Strict RBAC check (HCI Principle: Error Prevention & Access Control)
   useEffect(() => {
     if (!authLoading && (!user || role !== "admin")) {
       Alert.alert(
-        "Unauthorized",
-        "Access denied. Admin privileges are required to access this portal."
+        "Unauthorized Access",
+        "Administrative privileges are required to view this portal."
       );
       router.replace("/(tabs)/profile");
     }
   }, [authLoading, user, role]);
 
-  // Active Tab
+  // Active Tab & Section
   const [activeTab, setActiveTab] = useState<AdminModularTab>("overview");
+
+  // Non-intrusive Live Feedback Banner (HCI Principle: Visibility of System Status)
+  const [feedbackNotice, setFeedbackNotice] = useState<FeedbackNotice | null>(null);
+
+  const showNotice = (type: "success" | "info" | "warning", text: string) => {
+    setFeedbackNotice({ type, text });
+  };
+
+  useEffect(() => {
+    if (feedbackNotice) {
+      const timer = setTimeout(() => setFeedbackNotice(null), 3800);
+      return () => clearTimeout(timer);
+    }
+  }, [feedbackNotice]);
+
+  // Help & Documentation Modal State (HCI Principle: Help & Documentation)
+  const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
 
   // Question Bank State
   const [questionSearch, setQuestionSearch] = useState("");
@@ -77,7 +99,7 @@ export default function AdminScreen() {
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [isQuestionModalOpen, setIsQuestionModalOpen] = useState(false);
 
-  // Question Form State
+  // Question Form State (HCI Principle: Error Prevention with live field validation)
   const [qFormQuestion, setQFormQuestion] = useState("");
   const [qFormCategory, setQFormCategory] = useState<Category>("history");
   const [qFormDifficulty, setQFormDifficulty] = useState<Difficulty>("medium");
@@ -89,6 +111,7 @@ export default function AdminScreen() {
   ]);
   const [qFormCorrectIndex, setQFormCorrectIndex] = useState(0);
   const [qFormExplanation, setQFormExplanation] = useState("");
+  const [isSavingQuestion, setIsSavingQuestion] = useState(false);
 
   // Bulk Import State
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
@@ -151,17 +174,30 @@ export default function AdminScreen() {
     setIsQuestionModalOpen(true);
   };
 
+  // Inline Validation (HCI Principle: Error Prevention)
+  const isQuestionFormValid = useMemo(() => {
+    return (
+      qFormQuestion.trim().length >= 5 &&
+      qFormOptions.every((opt) => opt.trim().length > 0) &&
+      qFormCorrectIndex >= 0 &&
+      qFormCorrectIndex <= 3
+    );
+  }, [qFormQuestion, qFormOptions, qFormCorrectIndex]);
+
   const handleSaveQuestion = async () => {
     if (!qFormQuestion.trim()) {
-      Alert.alert("Missing Question", "Please enter the question text.");
+      Alert.alert("Missing Question Text", "Please enter the trivia question statement.");
       return;
     }
-    if (qFormOptions.some((opt) => !opt.trim())) {
-      Alert.alert("Missing Options", "All 4 multiple choice options must be filled.");
+    const emptyOptIdx = qFormOptions.findIndex((opt) => !opt.trim());
+    if (emptyOptIdx !== -1) {
+      const letter = ["A", "B", "C", "D"][emptyOptIdx];
+      Alert.alert("Incomplete Options", `Option ${letter} cannot be blank.`);
       return;
     }
 
     try {
+      setIsSavingQuestion(true);
       if (editingQuestion) {
         await updateQuestion(editingQuestion.id, {
           question: qFormQuestion.trim(),
@@ -171,7 +207,7 @@ export default function AdminScreen() {
           correctIndex: qFormCorrectIndex,
           explanation: qFormExplanation.trim() || undefined,
         });
-        Alert.alert("Success", "Question updated in database and queued for sync.");
+        showNotice("success", "Question updated and queued for synchronization.");
       } else {
         await addQuestion({
           question: qFormQuestion.trim(),
@@ -181,13 +217,41 @@ export default function AdminScreen() {
           correctIndex: qFormCorrectIndex,
           explanation: qFormExplanation.trim() || undefined,
         });
-        Alert.alert("Success", "New question added to bank.");
+        showNotice("success", "New trivia question saved to question bank.");
       }
+      setIsSavingQuestion(false);
       setIsQuestionModalOpen(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (e: any) {
-      Alert.alert("Error", e?.message || "Failed to save question.");
+      setIsSavingQuestion(false);
+      Alert.alert("Operation Failed", e?.message || "Failed to save question.");
     }
+  };
+
+  // Sample JSON Template Loader (HCI Principle: Recognition rather than Recall)
+  const handleLoadSampleTemplate = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const sample = [
+      {
+        question: "Which Nigerian city is renowned as the Coal City?",
+        category: "geography",
+        difficulty: "easy",
+        options: ["Enugu", "Ibadan", "Calabar", "Kaduna"],
+        correctIndex: 0,
+        explanation: "Enugu was nicknamed the Coal City after coal was discovered at Udi Ridge in 1909.",
+      },
+      {
+        question: "In what year was the first military coup d'état staged in Nigeria?",
+        category: "history",
+        difficulty: "medium",
+        options: ["1960", "1966", "1975", "1979"],
+        correctIndex: 1,
+        explanation: "The January 15, 1966 coup led by Major Chukwuma Nzeogwu ended Nigeria's First Republic.",
+      },
+    ];
+    setBulkRawText(JSON.stringify(sample, null, 2));
+    setBulkResultErrors([]);
+    setBulkSuccessMsg(null);
   };
 
   // Process Bulk Import
@@ -214,8 +278,9 @@ export default function AdminScreen() {
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setBulkSuccessMsg(
-      `Successfully imported ${result.validQuestions.length} questions into question bank.`
+      `Import complete: ${result.validQuestions.length} questions validated and saved.`
     );
+    showNotice("success", `Imported ${result.validQuestions.length} questions.`);
     if (result.errors.length > 0) {
       setBulkResultErrors(result.errors);
     } else {
@@ -236,7 +301,7 @@ export default function AdminScreen() {
   const handleSaveCategory = async () => {
     if (!editingCategory) return;
     if (!catEditLabel.trim()) {
-      Alert.alert("Missing Label", "Please provide a category title.");
+      Alert.alert("Missing Title", "Please provide a valid topic title.");
       return;
     }
 
@@ -247,7 +312,7 @@ export default function AdminScreen() {
     });
     setIsCategoryModalOpen(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    Alert.alert("Updated", "Category metadata updated.");
+    showNotice("success", `Topic "${catEditLabel}" updated successfully.`);
   };
 
   // Export Questions to JSON
@@ -259,12 +324,13 @@ export default function AdminScreen() {
         title: "Naija Trivia Question Bank Export",
         message: payload,
       });
+      showNotice("info", "Export dialogue completed.");
     } catch (err) {
-      Alert.alert("Export Error", "Could not complete export.");
+      Alert.alert("Export Error", "Could not complete sharing.");
     }
   };
 
-  // Test Supabase Connection & Latency
+  // Test Supabase Connection & Latency (HCI Principle: Visibility of System Status)
   const handleTestConnection = async () => {
     try {
       setIsPinging(true);
@@ -274,17 +340,26 @@ export default function AdminScreen() {
       setIsPinging(false);
       if (error) {
         setPingLatency(null);
-        Alert.alert("Connection Check", `Supabase reached with error: ${error.message} (${elapsed}ms)`);
+        showNotice("warning", `Ping error: ${error.message} (${elapsed}ms)`);
       } else {
         setPingLatency(elapsed);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        Alert.alert("Connection Healthy", `Supabase response received in ${elapsed}ms.`);
+        showNotice("success", `Supabase online. Latency: ${elapsed}ms.`);
       }
     } catch (err: any) {
       setIsPinging(false);
       setPingLatency(null);
-      Alert.alert("Connection Error", err?.message || "Failed to reach remote server.");
+      showNotice("warning", "Failed to reach remote server.");
     }
+  };
+
+  // Quick Accelerator: Filter by Category from Overview (HCI Principle: Flexibility & Efficiency)
+  const handleJumpToCategory = (catId: Category) => {
+    Haptics.selectionAsync();
+    setSelectedCatFilter(catId);
+    setSelectedDiffFilter("all");
+    setQuestionSearch("");
+    setActiveTab("questions");
   };
 
   // Filtered Questions
@@ -346,7 +421,8 @@ export default function AdminScreen() {
     };
   }, [questions, categories, users]);
 
-  // Guard for Non-Admin
+  const isSyncCurrent = syncStatus && syncStatus.localVersion === syncStatus.remoteVersion;
+
   if (authLoading || !user || role !== "admin") {
     return (
       <View style={[styles.gateContainer, { backgroundColor: colors.background }]}>
@@ -362,20 +438,34 @@ export default function AdminScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: topPad }]}>
-      {/* Top Header */}
+      {/* Top Header with Accessible Controls */}
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <View style={styles.headerLeft}>
           <Pressable
             onPress={() => router.back()}
-            hitSlop={8}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Return to previous screen"
             style={[styles.iconButton, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
             <Feather name="arrow-left" size={18} color={colors.foreground} />
           </Pressable>
           <View>
             <View style={styles.badgeRow}>
-              <View style={styles.adminStatusDot} />
-              <Text style={styles.adminStatusLabel}>ADMIN CONTROL SYSTEM</Text>
+              <View
+                style={[
+                  styles.adminStatusDot,
+                  { backgroundColor: isSyncCurrent ? "#10B981" : "#F59E0B" },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.adminStatusLabel,
+                  { color: isSyncCurrent ? "#10B981" : "#F59E0B" },
+                ]}
+              >
+                {isSyncCurrent ? "ENGINE IN SYNC" : "UPDATE PENDING"}
+              </Text>
             </View>
             <Text style={[styles.headerTitle, { color: colors.foreground }]}>
               {user?.name || "System Admin"}
@@ -383,20 +473,69 @@ export default function AdminScreen() {
           </View>
         </View>
 
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.back();
-          }}
-          hitSlop={8}
-          style={[styles.exitBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-        >
-          <Feather name="log-out" size={14} color={colors.foreground} />
-          <Text style={[styles.exitBtnText, { color: colors.foreground }]}>Exit</Text>
-        </Pressable>
+        <View style={styles.headerRight}>
+          {/* Help & Guide Shortcut (HCI Principle: Help & Documentation) */}
+          <Pressable
+            onPress={() => setIsHelpModalOpen(true)}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Admin user guide and HCI tips"
+            style={[styles.helpIconButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <Feather name="help-circle" size={16} color={colors.primary} />
+          </Pressable>
+
+          {/* Exit Portal */}
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.back();
+            }}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Exit admin portal"
+            style={[styles.exitBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <Feather name="log-out" size={14} color={colors.foreground} />
+            <Text style={[styles.exitBtnText, { color: colors.foreground }]}>Exit</Text>
+          </Pressable>
+        </View>
       </View>
 
-      {/* 5 Modular Tabs */}
+      {/* Floating System Status Toast (HCI Principle: Visibility of System Status) */}
+      {feedbackNotice && (
+        <View
+          style={[
+            styles.feedbackBanner,
+            {
+              backgroundColor:
+                feedbackNotice.type === "success"
+                  ? "#10B981"
+                  : feedbackNotice.type === "warning"
+                  ? "#F59E0B"
+                  : colors.primary,
+            },
+          ]}
+        >
+          <Feather
+            name={
+              feedbackNotice.type === "success"
+                ? "check-circle"
+                : feedbackNotice.type === "warning"
+                ? "alert-circle"
+                : "info"
+            }
+            size={15}
+            color="#FFFFFF"
+          />
+          <Text style={styles.feedbackBannerText}>{feedbackNotice.text}</Text>
+          <Pressable onPress={() => setFeedbackNotice(null)} hitSlop={8}>
+            <Feather name="x" size={14} color="#FFFFFF" />
+          </Pressable>
+        </View>
+      )}
+
+      {/* 5 Modular Navigation Tabs (HCI Principle: Consistency & Standards) */}
       <View style={[styles.tabsScrollWrap, { borderBottomColor: colors.border }]}>
         <ScrollView
           horizontal
@@ -404,11 +543,11 @@ export default function AdminScreen() {
           contentContainerStyle={styles.tabsContainer}
         >
           {[
-            { id: "overview", label: "Overview", icon: "bar-chart-2" },
-            { id: "questions", label: `Questions (${questions.length})`, icon: "help-circle" },
-            { id: "categories", label: `Categories (${categories.length})`, icon: "grid" },
-            { id: "sync", label: "Live Sync", icon: "refresh-cw" },
-            { id: "users", label: `Users (${users.length})`, icon: "users" },
+            { id: "overview", label: "Overview", icon: "bar-chart-2", count: null },
+            { id: "questions", label: "Questions", icon: "help-circle", count: questions.length },
+            { id: "categories", label: "Categories", icon: "grid", count: categories.length },
+            { id: "sync", label: "Live Sync", icon: "refresh-cw", count: null },
+            { id: "users", label: "Users", icon: "users", count: users.length },
           ].map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -418,6 +557,8 @@ export default function AdminScreen() {
                   Haptics.selectionAsync();
                   setActiveTab(tab.id as AdminModularTab);
                 }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
                 style={[
                   styles.tabPill,
                   {
@@ -439,13 +580,34 @@ export default function AdminScreen() {
                 >
                   {tab.label}
                 </Text>
+                {tab.count !== null && (
+                  <View
+                    style={[
+                      styles.tabCountPill,
+                      {
+                        backgroundColor: active
+                          ? "rgba(255,255,255,0.25)"
+                          : colors.primaryLight,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.tabCountText,
+                        { color: active ? "#FFFFFF" : colors.primary },
+                      ]}
+                    >
+                      {tab.count}
+                    </Text>
+                  </View>
+                )}
               </Pressable>
             );
           })}
         </ScrollView>
       </View>
 
-      {/* Tab Content */}
+      {/* Main Tab Content */}
       <ScrollView
         contentContainerStyle={[styles.contentContainer, { paddingBottom: insets.bottom + 48 }]}
         showsVerticalScrollIndicator={false}
@@ -453,7 +615,7 @@ export default function AdminScreen() {
         {/* ===================== TAB 1: EXECUTIVE OVERVIEW ===================== */}
         {activeTab === "overview" && (
           <View style={styles.sectionWrap}>
-            {/* Executive Welcome Hero Banner */}
+            {/* Executive Hero Banner */}
             <LinearGradient
               colors={["#145C3A", "#0B3828"]}
               start={{ x: 0, y: 0 }}
@@ -465,20 +627,28 @@ export default function AdminScreen() {
                   <MaterialCommunityIcons name="shield-crown" size={24} color="#FDE68A" />
                 </View>
                 <View style={styles.heroEnginePill}>
-                  <View style={styles.heroEngineDot} />
-                  <Text style={styles.heroEngineText}>Engine v{syncStatus?.localVersion ?? 1}.0 Online</Text>
+                  <View
+                    style={[
+                      styles.heroEngineDot,
+                      { backgroundColor: isSyncCurrent ? "#10B981" : "#F59E0B" },
+                    ]}
+                  />
+                  <Text style={styles.heroEngineText}>
+                    {isSyncCurrent ? "Engine v" + (syncStatus?.localVersion ?? 1) + ".0 Synced" : "Engine v" + (syncStatus?.localVersion ?? 1) + ".0 Pending"}
+                  </Text>
                 </View>
               </View>
 
               <Text style={styles.heroTitle}>Naija Trivia Administration</Text>
               <Text style={styles.heroSubtitle}>
-                Live curriculum analytics, real-time Supabase dataset synchronization, and role permissions.
+                Live curriculum analytics, real-time Supabase dataset synchronization, and scholar management.
               </Text>
 
-              {/* Quick Action Buttons */}
+              {/* Quick Action Shortcuts (HCI Principle: Flexibility & Efficiency of Use) */}
               <View style={styles.heroActionsRow}>
                 <Pressable
                   onPress={handleOpenAddQuestion}
+                  hitSlop={6}
                   style={styles.heroActionBtn}
                 >
                   <Feather name="plus-circle" size={14} color="#FFFFFF" />
@@ -486,6 +656,7 @@ export default function AdminScreen() {
                 </Pressable>
                 <Pressable
                   onPress={() => setIsBulkModalOpen(true)}
+                  hitSlop={6}
                   style={[styles.heroActionBtn, { backgroundColor: "rgba(255,255,255,0.18)" }]}
                 >
                   <Feather name="upload-cloud" size={14} color="#FFFFFF" />
@@ -493,108 +664,175 @@ export default function AdminScreen() {
                 </Pressable>
                 <Pressable
                   onPress={handleExportQuestions}
+                  hitSlop={6}
                   style={[styles.heroActionBtn, { backgroundColor: "rgba(255,255,255,0.18)" }]}
                 >
                   <Feather name="download" size={14} color="#FFFFFF" />
-                  <Text style={styles.heroActionBtnText}>Export</Text>
+                  <Text style={styles.heroActionBtnText}>Export Bank</Text>
                 </Pressable>
               </View>
             </LinearGradient>
 
-            {/* 4-KPI Grid Strip */}
+            {/* Interactive 4-KPI Grid (HCI Principle: Direct Manipulation & Shortcuts) */}
             <View style={styles.kpiGrid}>
               {/* Card 1: Question Bank */}
-              <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <View style={[styles.kpiIconWrap, { backgroundColor: "#145C3A18" }]}>
-                  <Feather name="help-circle" size={18} color="#145C3A" />
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setActiveTab("questions");
+                }}
+                style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+              >
+                <View style={styles.kpiTopRow}>
+                  <View style={[styles.kpiIconWrap, { backgroundColor: "#145C3A18" }]}>
+                    <Feather name="help-circle" size={18} color="#145C3A" />
+                  </View>
+                  <Feather name="chevron-right" size={14} color={colors.mutedForeground} />
                 </View>
                 <Text style={[styles.kpiNumber, { color: colors.foreground }]}>{stats.totalQ}</Text>
                 <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Total Questions</Text>
                 <View style={styles.kpiSubRow}>
-                  <Text style={{ fontSize: 10, color: "#10B981" }}>{stats.easyQ}E</Text>
+                  <Text style={{ fontSize: 10, color: "#10B981", fontWeight: "700" }}>{stats.easyQ} Easy</Text>
                   <Text style={{ fontSize: 10, color: colors.mutedForeground }}>·</Text>
-                  <Text style={{ fontSize: 10, color: "#F59E0B" }}>{stats.medQ}M</Text>
+                  <Text style={{ fontSize: 10, color: "#F59E0B", fontWeight: "700" }}>{stats.medQ} Med</Text>
                   <Text style={{ fontSize: 10, color: colors.mutedForeground }}>·</Text>
-                  <Text style={{ fontSize: 10, color: "#EF4444" }}>{stats.hardQ}H</Text>
+                  <Text style={{ fontSize: 10, color: "#EF4444", fontWeight: "700" }}>{stats.hardQ} Hard</Text>
                 </View>
-              </View>
+              </Pressable>
 
               {/* Card 2: Active Categories */}
-              <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <View style={[styles.kpiIconWrap, { backgroundColor: "#3B82F618" }]}>
-                  <Feather name="grid" size={18} color="#3B82F6" />
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setActiveTab("categories");
+                }}
+                style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+              >
+                <View style={styles.kpiTopRow}>
+                  <View style={[styles.kpiIconWrap, { backgroundColor: "#3B82F618" }]}>
+                    <Feather name="grid" size={18} color="#3B82F6" />
+                  </View>
+                  <Feather name="chevron-right" size={14} color={colors.mutedForeground} />
                 </View>
                 <Text style={[styles.kpiNumber, { color: colors.foreground }]}>{stats.activeCats}</Text>
                 <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Active Topics</Text>
                 <Text style={[styles.kpiFooterText, { color: colors.primary }]}>
-                  {categories.length} Curricula
+                  {categories.length} Topics configured
                 </Text>
-              </View>
+              </Pressable>
 
               {/* Card 3: Scholars & Admins */}
-              <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <View style={[styles.kpiIconWrap, { backgroundColor: "#8B5CF618" }]}>
-                  <Feather name="users" size={18} color="#8B5CF6" />
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setActiveTab("users");
+                }}
+                style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+              >
+                <View style={styles.kpiTopRow}>
+                  <View style={[styles.kpiIconWrap, { backgroundColor: "#8B5CF618" }]}>
+                    <Feather name="users" size={18} color="#8B5CF6" />
+                  </View>
+                  <Feather name="chevron-right" size={14} color={colors.mutedForeground} />
                 </View>
                 <Text style={[styles.kpiNumber, { color: colors.foreground }]}>{users.length}</Text>
-                <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Accounts</Text>
+                <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Total Accounts</Text>
                 <Text style={[styles.kpiFooterText, { color: "#8B5CF6" }]}>
                   {stats.adminCount} Admins · {stats.playerCount} Players
                 </Text>
-              </View>
+              </Pressable>
 
               {/* Card 4: Engine Status */}
-              <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <View style={[styles.kpiIconWrap, { backgroundColor: "#10B98118" }]}>
-                  <Feather name="activity" size={18} color="#10B981" />
+              <Pressable
+                onPress={handleTestConnection}
+                style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+              >
+                <View style={styles.kpiTopRow}>
+                  <View
+                    style={[
+                      styles.kpiIconWrap,
+                      { backgroundColor: isSyncCurrent ? "#10B98118" : "#F59E0B18" },
+                    ]}
+                  >
+                    <Feather
+                      name="activity"
+                      size={18}
+                      color={isSyncCurrent ? "#10B981" : "#F59E0B"}
+                    />
+                  </View>
+                  <Feather name="refresh-cw" size={12} color={colors.primary} />
                 </View>
-                <Text style={[styles.kpiNumber, { color: "#10B981" }]}>
-                  {pingLatency ? `${pingLatency}ms` : "Active"}
+                <Text
+                  style={[
+                    styles.kpiNumber,
+                    { color: isSyncCurrent ? "#10B981" : "#F59E0B" },
+                  ]}
+                >
+                  {isPinging ? "Pinging..." : pingLatency ? `${pingLatency}ms` : isSyncCurrent ? "Online" : "Pending"}
                 </Text>
                 <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Cloud Engine</Text>
-                <Pressable onPress={handleTestConnection} hitSlop={6}>
-                  <Text style={[styles.kpiFooterLink, { color: colors.primary }]}>
-                    {isPinging ? "Testing..." : "Ping Remote"}
-                  </Text>
-                </Pressable>
-              </View>
+                <Text style={[styles.kpiFooterLink, { color: colors.primary }]}>
+                  {isPinging ? "Checking..." : "Tap to test latency"}
+                </Text>
+              </Pressable>
             </View>
 
-            {/* Curriculum Distribution */}
+            {/* Curriculum Distribution with Direct Navigation (HCI Principle: Direct Manipulation) */}
             <View style={[styles.cardContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.cardHeaderRow}>
-                <Text style={[styles.cardTitle, { color: colors.foreground }]}>Curriculum Distribution</Text>
-                <Text style={[styles.cardSubtitle, { color: colors.mutedForeground }]}>
-                  Question bank balance
-                </Text>
+                <View>
+                  <Text style={[styles.cardTitle, { color: colors.foreground }]}>Curriculum Distribution</Text>
+                  <Text style={[styles.cardSubtitle, { color: colors.mutedForeground }]}>
+                    Tap any topic to inspect its questions
+                  </Text>
+                </View>
+                <View style={[styles.statusTag, { backgroundColor: colors.primaryLight }]}>
+                  <Text style={[styles.statusTagText, { color: colors.primary }]}>INTERACTIVE</Text>
+                </View>
               </View>
 
               {categories.map((c) => {
                 const count = stats.catCounts[c.id] ?? 0;
                 const pct = stats.totalQ > 0 ? Math.round((count / stats.totalQ) * 100) : 0;
                 return (
-                  <View key={c.id} style={styles.distRow}>
+                  <Pressable
+                    key={c.id}
+                    onPress={() => handleJumpToCategory(c.id)}
+                    style={styles.distRow}
+                  >
                     <View style={styles.distLabelRow}>
                       <View style={[styles.distColorDot, { backgroundColor: c.color }]} />
                       <Text style={[styles.distName, { color: colors.foreground }]}>{c.label}</Text>
                       <Text style={[styles.distCount, { color: colors.mutedForeground }]}>
-                        {count} questions ({pct}%)
+                        {count} questions ({pct}%) →
                       </Text>
                     </View>
                     <View style={[styles.distTrack, { backgroundColor: colors.muted }]}>
                       <View style={[styles.distFill, { width: `${pct}%`, backgroundColor: c.color }]} />
                     </View>
-                  </View>
+                  </Pressable>
                 );
               })}
             </View>
 
-            {/* System Diagnostics & Feature Flags */}
+            {/* System Diagnostics Card */}
             <View style={[styles.cardContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.cardHeaderRow}>
                 <Text style={[styles.cardTitle, { color: colors.foreground }]}>System Environment</Text>
-                <View style={[styles.statusTag, { backgroundColor: "#10B98120" }]}>
-                  <Text style={[styles.statusTagText, { color: "#10B981" }]}>SUPABASE READY</Text>
+                <View
+                  style={[
+                    styles.statusTag,
+                    { backgroundColor: isSyncCurrent ? "#10B98120" : "#F59E0B20" },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.statusTagText,
+                      { color: isSyncCurrent ? "#10B981" : "#F59E0B" },
+                    ]}
+                  >
+                    {isSyncCurrent ? "DATASET SYNCED" : "DATASET DIVERGED"}
+                  </Text>
                 </View>
               </View>
 
@@ -603,8 +841,10 @@ export default function AdminScreen() {
                 <Text style={[styles.diagValue, { color: colors.foreground }]}>v{syncStatus?.localVersion ?? 1}.0</Text>
               </View>
               <View style={styles.diagnosticRow}>
-                <Text style={[styles.diagLabel, { color: colors.mutedForeground }]}>Supabase Dataset Version:</Text>
-                <Text style={[styles.diagValue, { color: colors.foreground }]}>v{syncStatus?.remoteVersion ?? 1}.0</Text>
+                <Text style={[styles.diagLabel, { color: colors.mutedForeground }]}>Supabase Remote Version:</Text>
+                <Text style={[styles.diagValue, { color: isSyncCurrent ? "#10B981" : "#F59E0B" }]}>
+                  v{syncStatus?.remoteVersion ?? 1}.0
+                </Text>
               </View>
               <View style={styles.diagnosticRow}>
                 <Text style={[styles.diagLabel, { color: colors.mutedForeground }]}>Maintenance Mode:</Text>
@@ -625,19 +865,19 @@ export default function AdminScreen() {
         {/* ===================== TAB 2: QUESTION BANK MANAGER ===================== */}
         {activeTab === "questions" && (
           <View style={styles.sectionWrap}>
-            {/* Action Bar */}
+            {/* Action Bar (HCI Principle: Fitts's Law touch targets & clear signifiers) */}
             <View style={styles.questionActionBar}>
               <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Feather name="search" size={16} color={colors.mutedForeground} />
                 <TextInput
                   style={[styles.searchInput, { color: colors.foreground }]}
-                  placeholder="Search questions, keywords..."
+                  placeholder="Search questions, options, explanations..."
                   placeholderTextColor={colors.mutedForeground}
                   value={questionSearch}
                   onChangeText={setQuestionSearch}
                 />
                 {questionSearch.length > 0 && (
-                  <Pressable onPress={() => setQuestionSearch("")} hitSlop={8}>
+                  <Pressable onPress={() => setQuestionSearch("")} hitSlop={10}>
                     <Feather name="x" size={16} color={colors.mutedForeground} />
                   </Pressable>
                 )}
@@ -645,6 +885,7 @@ export default function AdminScreen() {
 
               <Pressable
                 onPress={() => setIsBulkModalOpen(true)}
+                hitSlop={8}
                 style={[styles.bulkBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
               >
                 <Feather name="upload-cloud" size={15} color={colors.primary} />
@@ -653,6 +894,7 @@ export default function AdminScreen() {
 
               <Pressable
                 onPress={handleOpenAddQuestion}
+                hitSlop={8}
                 style={[styles.addBtn, { backgroundColor: colors.primary }]}
               >
                 <Feather name="plus" size={16} color="#FFFFFF" />
@@ -660,7 +902,7 @@ export default function AdminScreen() {
               </Pressable>
             </View>
 
-            {/* Category Filter Pills */}
+            {/* Category Filter Pills (HCI Principle: Recognition rather than Recall) */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
               <Pressable
                 onPress={() => setSelectedCatFilter("all")}
@@ -728,7 +970,7 @@ export default function AdminScreen() {
               })}
             </View>
 
-            {/* Summary Counter Bar */}
+            {/* Summary Counter Bar (HCI Principle: Feedback & Direct Undo) */}
             <View style={styles.resultsSummaryRow}>
               <Text style={[styles.resultsSummaryText, { color: colors.mutedForeground }]}>
                 Showing <Text style={{ color: colors.foreground, fontFamily: "Inter_700Bold" }}>{filteredQuestions.length}</Text> of {questions.length} questions
@@ -740,9 +982,9 @@ export default function AdminScreen() {
                     setSelectedDiffFilter("all");
                     setQuestionSearch("");
                   }}
-                  hitSlop={6}
+                  hitSlop={8}
                 >
-                  <Text style={[styles.resetFilterText, { color: colors.primary }]}>Reset Filters</Text>
+                  <Text style={[styles.resetFilterText, { color: colors.primary }]}>Clear All Filters</Text>
                 </Pressable>
               )}
             </View>
@@ -754,8 +996,18 @@ export default function AdminScreen() {
                   <Feather name="search" size={32} color={colors.mutedForeground} />
                   <Text style={[styles.emptyBoxTitle, { color: colors.foreground }]}>No Questions Found</Text>
                   <Text style={[styles.emptyBoxSub, { color: colors.mutedForeground }]}>
-                    No trivia items match your current filter or search criteria.
+                    No trivia items match your active search or filters. Tap "Clear All Filters" to reset.
                   </Text>
+                  <Pressable
+                    onPress={() => {
+                      setSelectedCatFilter("all");
+                      setSelectedDiffFilter("all");
+                      setQuestionSearch("");
+                    }}
+                    style={[styles.emptyResetBtn, { backgroundColor: colors.primary }]}
+                  >
+                    <Text style={styles.emptyResetBtnText}>Reset Filters</Text>
+                  </Pressable>
                 </View>
               ) : (
                 filteredQuestions.map((q, idx) => {
@@ -806,19 +1058,32 @@ export default function AdminScreen() {
                         <View style={styles.qActions}>
                           <Pressable
                             onPress={() => handleOpenEditQuestion(q)}
-                            hitSlop={6}
+                            hitSlop={8}
+                            accessibilityLabel={`Edit question ${idx + 1}`}
                             style={[styles.actionMiniBtn, { backgroundColor: colors.primaryLight }]}
                           >
                             <Feather name="edit-2" size={13} color={colors.primary} />
                           </Pressable>
                           <Pressable
                             onPress={() => {
-                              Alert.alert("Delete Question", "Remove this question permanently?", [
-                                { text: "Cancel", style: "cancel" },
-                                { text: "Delete", style: "destructive", onPress: () => deleteQuestion(q.id) },
-                              ]);
+                              Alert.alert(
+                                "Delete Trivia Question",
+                                "Are you sure you want to delete this question? This action will remove it permanently.",
+                                [
+                                  { text: "Cancel", style: "cancel" },
+                                  {
+                                    text: "Delete Permanently",
+                                    style: "destructive",
+                                    onPress: async () => {
+                                      await deleteQuestion(q.id);
+                                      showNotice("info", "Question deleted from bank.");
+                                    },
+                                  },
+                                ]
+                              );
                             }}
-                            hitSlop={6}
+                            hitSlop={8}
+                            accessibilityLabel={`Delete question ${idx + 1}`}
                             style={[styles.actionMiniBtn, { backgroundColor: "#EF444418" }]}
                           >
                             <Feather name="trash-2" size={13} color="#EF4444" />
@@ -857,7 +1122,10 @@ export default function AdminScreen() {
                                 {opt}
                               </Text>
                               {isCorrect && (
-                                <Feather name="check" size={13} color="#145C3A" style={{ marginLeft: "auto" }} />
+                                <View style={styles.correctIndicatorRow}>
+                                  <Text style={styles.correctBadgeLabel}>CORRECT</Text>
+                                  <Feather name="check" size={13} color="#145C3A" />
+                                </View>
                               )}
                             </View>
                           );
@@ -866,7 +1134,7 @@ export default function AdminScreen() {
 
                       {q.explanation && (
                         <View style={[styles.qExplanationBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                          <Feather name="info" size={12} color={colors.primary} style={{ marginTop: 2 }} />
+                          <Feather name="info" size={13} color={colors.primary} style={{ marginTop: 2 }} />
                           <Text style={[styles.qExplanationText, { color: colors.mutedForeground }]}>
                             {q.explanation}
                           </Text>
@@ -911,7 +1179,11 @@ export default function AdminScreen() {
                         <View style={styles.catTitleRow}>
                           <Text style={[styles.catTitle, { color: colors.foreground }]}>{c.label}</Text>
                           <Pressable
-                            onPress={() => toggleCategoryActive(c.id)}
+                            onPress={() => {
+                              toggleCategoryActive(c.id);
+                              showNotice("info", `${c.label} status changed.`);
+                            }}
+                            hitSlop={8}
                             style={[
                               styles.catStatusBadge,
                               { backgroundColor: c.active ? "#10B98120" : "#EF444420" },
@@ -931,6 +1203,7 @@ export default function AdminScreen() {
                           </Text>
                           <Pressable
                             onPress={() => handleOpenEditCategory(c)}
+                            hitSlop={8}
                             style={[styles.editCatBtn, { backgroundColor: colors.primaryLight }]}
                           >
                             <Feather name="settings" size={12} color={colors.primary} />
@@ -948,16 +1221,20 @@ export default function AdminScreen() {
             <Text style={[styles.sectionHeading, { color: colors.foreground, marginTop: 20 }]}>
               Difficulty Matrix: Time Limits & Multipliers
             </Text>
+            <Text style={[styles.sectionSubheading, { color: colors.mutedForeground }]}>
+              Adjust gameplay constraints for each question tier. Changes apply instantly.
+            </Text>
+
             <View style={[styles.matrixCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               {(["easy", "medium", "hard"] as const).map((diff) => {
                 const cfg = diffMatrix[diff];
                 return (
                   <View key={diff} style={styles.matrixRow}>
-                    <View style={{ width: 80 }}>
+                    <View style={{ width: 85 }}>
                       <Text style={[styles.matrixDiffTitle, { color: colors.foreground, textTransform: "capitalize" }]}>
                         {diff}
                       </Text>
-                      <Text style={[styles.matrixDiffSub, { color: colors.mutedForeground }]}>Tier</Text>
+                      <Text style={[styles.matrixDiffSub, { color: colors.mutedForeground }]}>Tier Config</Text>
                     </View>
 
                     {/* Time limit selector */}
@@ -972,7 +1249,9 @@ export default function AdminScreen() {
                                 [diff]: { ...cfg, timeLimitSeconds: s },
                               });
                               setDiffMatrix(updated);
+                              showNotice("success", `${diff} time limit set to ${s}s.`);
                             }}
+                            hitSlop={4}
                             style={[
                               styles.miniPill,
                               {
@@ -981,7 +1260,7 @@ export default function AdminScreen() {
                               },
                             ]}
                           >
-                            <Text style={{ fontSize: 11, color: cfg.timeLimitSeconds === s ? "#FFF" : colors.mutedForeground }}>
+                            <Text style={{ fontSize: 11, color: cfg.timeLimitSeconds === s ? "#FFF" : colors.mutedForeground, fontWeight: "600" }}>
                               {s}s
                             </Text>
                           </Pressable>
@@ -1001,7 +1280,9 @@ export default function AdminScreen() {
                                 [diff]: { ...cfg, pointMultiplier: m },
                               });
                               setDiffMatrix(updated);
+                              showNotice("success", `${diff} XP multiplier set to ${m}x.`);
                             }}
+                            hitSlop={4}
                             style={[
                               styles.miniPill,
                               {
@@ -1010,7 +1291,7 @@ export default function AdminScreen() {
                               },
                             ]}
                           >
-                            <Text style={{ fontSize: 11, color: cfg.pointMultiplier === m ? "#FFF" : colors.mutedForeground }}>
+                            <Text style={{ fontSize: 11, color: cfg.pointMultiplier === m ? "#FFF" : colors.mutedForeground, fontWeight: "600" }}>
                               {m}x
                             </Text>
                           </Pressable>
@@ -1045,12 +1326,16 @@ export default function AdminScreen() {
                 </View>
 
                 <View style={styles.syncArrowWrap}>
-                  <MaterialCommunityIcons name="swap-horizontal" size={28} color={colors.primary} />
+                  <MaterialCommunityIcons
+                    name={isSyncCurrent ? "check-circle" : "swap-horizontal"}
+                    size={28}
+                    color={isSyncCurrent ? "#10B981" : colors.primary}
+                  />
                 </View>
 
                 <View style={styles.versionBlock}>
                   <Text style={[styles.versionLabel, { color: colors.mutedForeground }]}>SUPABASE DATASET VERSION</Text>
-                  <Text style={[styles.versionValue, { color: "#10B981" }]}>
+                  <Text style={[styles.versionValue, { color: isSyncCurrent ? "#10B981" : "#F59E0B" }]}>
                     v{syncStatus?.remoteVersion ?? 1}.0
                   </Text>
                 </View>
@@ -1066,10 +1351,7 @@ export default function AdminScreen() {
                     const updated = await syncService.getSyncStatus();
                     setSyncStatus(updated);
                     setIsSyncing(false);
-                    Alert.alert(
-                      "Dataset Version Bumped",
-                      `Supabase dataset bumped to v${nextVer}.0. All client apps will invalidate local SQLite question cache and pull fresh data on next startup.`
-                    );
+                    showNotice("success", `Dataset bumped to v${nextVer}.0. All apps will pull fresh data.`);
                   }}
                   disabled={isSyncing}
                   style={[styles.syncActionBtn, { backgroundColor: colors.primary }]}
@@ -1087,7 +1369,7 @@ export default function AdminScreen() {
                 >
                   <Feather name="activity" size={15} color={colors.primary} />
                   <Text style={[styles.syncActionSecondaryText, { color: colors.primary }]}>
-                    {isPinging ? "Testing Ping..." : pingLatency ? `Ping: ${pingLatency}ms` : "Test Supabase Ping"}
+                    {isPinging ? "Testing Ping..." : pingLatency ? `Ping: ${pingLatency}ms (Healthy)` : "Test Supabase Ping"}
                   </Text>
                 </Pressable>
               </View>
@@ -1111,7 +1393,9 @@ export default function AdminScreen() {
                     await syncService.updateFeatureFlags({ maintenanceMode: next });
                     const st = await syncService.getSyncStatus();
                     setSyncStatus(st);
+                    showNotice("info", `Maintenance mode ${next ? "enabled" : "disabled"}.`);
                   }}
+                  hitSlop={8}
                   style={[
                     styles.toggleSwitch,
                     { backgroundColor: syncStatus?.maintenanceMode ? "#EF4444" : colors.muted },
@@ -1141,7 +1425,9 @@ export default function AdminScreen() {
                     await syncService.updateFeatureFlags({ dailyQuestActive: next });
                     const st = await syncService.getSyncStatus();
                     setSyncStatus(st);
+                    showNotice("info", `Daily quest system ${next ? "activated" : "deactivated"}.`);
                   }}
+                  hitSlop={8}
                   style={[
                     styles.toggleSwitch,
                     { backgroundColor: syncStatus?.dailyQuestActive !== false ? colors.primary : colors.muted },
@@ -1157,7 +1443,7 @@ export default function AdminScreen() {
               </View>
             </View>
 
-            {/* Danger Zone: Database Seed Reset */}
+            {/* Danger Zone: Database Seed Reset (HCI Principle: Error Prevention & Distinct Signaling) */}
             <Text style={[styles.sectionHeading, { color: "#EF4444", marginTop: 16 }]}>
               Danger Zone
             </Text>
@@ -1172,7 +1458,7 @@ export default function AdminScreen() {
                 onPress={() => {
                   Alert.alert(
                     "Confirm Question Bank Reset",
-                    "This will restore original Nigerian trivia questions and overwrite edits. Continue?",
+                    "This will restore original Nigerian trivia questions and overwrite all custom additions. Continue?",
                     [
                       { text: "Cancel", style: "cancel" },
                       {
@@ -1181,12 +1467,13 @@ export default function AdminScreen() {
                         onPress: async () => {
                           await resetQuestionsToDefault();
                           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                          Alert.alert("Reset Completed", "Question bank restored to default.");
+                          showNotice("success", "Question bank restored to default seed.");
                         },
                       },
                     ]
                   );
                 }}
+                hitSlop={6}
                 style={styles.dangerBtn}
               >
                 <Feather name="alert-triangle" size={14} color="#FFFFFF" />
@@ -1210,11 +1497,17 @@ export default function AdminScreen() {
                     value={userSearch}
                     onChangeText={setUserSearch}
                   />
+                  {userSearch.length > 0 && (
+                    <Pressable onPress={() => setUserSearch("")} hitSlop={8}>
+                      <Feather name="x" size={16} color={colors.mutedForeground} />
+                    </Pressable>
+                  )}
                 </View>
               </View>
 
               <Pressable
                 onPress={() => setIsUserModalOpen(true)}
+                hitSlop={8}
                 style={[styles.addBtn, { backgroundColor: colors.primary }]}
               >
                 <Feather name="user-plus" size={15} color="#FFFFFF" />
@@ -1257,7 +1550,7 @@ export default function AdminScreen() {
                   <Feather name="users" size={32} color={colors.mutedForeground} />
                   <Text style={[styles.emptyBoxTitle, { color: colors.foreground }]}>No Users Found</Text>
                   <Text style={[styles.emptyBoxSub, { color: colors.mutedForeground }]}>
-                    No scholar accounts match your filter criteria.
+                    No scholar accounts match your active search or role criteria.
                   </Text>
                 </View>
               ) : (
@@ -1334,15 +1627,23 @@ export default function AdminScreen() {
                           <Text style={[styles.userEmail, { color: colors.mutedForeground }]}>{u.email}</Text>
                         </View>
 
-                        {/* Delete User Button */}
+                        {/* Delete User Button with Confirmation */}
                         <Pressable
                           onPress={() => {
-                            Alert.alert("Delete User", `Permanently delete ${u.name}?`, [
+                            Alert.alert("Delete User Account", `Are you sure you want to permanently delete ${u.name}?`, [
                               { text: "Cancel", style: "cancel" },
-                              { text: "Delete", style: "destructive", onPress: () => deleteUserRecord(u.id) },
+                              {
+                                text: "Delete Account",
+                                style: "destructive",
+                                onPress: async () => {
+                                  await deleteUserRecord(u.id);
+                                  showNotice("info", `Account ${u.name} deleted.`);
+                                },
+                              },
                             ]);
                           }}
                           hitSlop={8}
+                          accessibilityLabel={`Delete user ${u.name}`}
                           style={[styles.actionMiniBtn, { backgroundColor: "#EF444418" }]}
                         >
                           <Feather name="trash-2" size={13} color="#EF4444" />
@@ -1372,7 +1673,9 @@ export default function AdminScreen() {
                               onPress={() => {
                                 updateUserRole(u.id, r);
                                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                showNotice("success", `Updated ${u.name} to ${r}.`);
                               }}
+                              hitSlop={4}
                               style={[
                                 styles.rolePillBtn,
                                 {
@@ -1394,7 +1697,11 @@ export default function AdminScreen() {
                         })}
 
                         <Pressable
-                          onPress={() => toggleUserStatus(u.id)}
+                          onPress={() => {
+                            toggleUserStatus(u.id);
+                            showNotice("info", `User ${isSuspended ? "activated" : "suspended"}.`);
+                          }}
+                          hitSlop={4}
                           style={[
                             styles.statusToggleBtn,
                             {
@@ -1433,12 +1740,32 @@ export default function AdminScreen() {
                   Validates JSON format before saving into question bank.
                 </Text>
               </View>
-              <Pressable onPress={() => setIsBulkModalOpen(false)}>
+              <Pressable onPress={() => setIsBulkModalOpen(false)} hitSlop={10}>
                 <Feather name="x" size={22} color={colors.foreground} />
               </Pressable>
             </View>
 
             <ScrollView style={styles.modalScroll}>
+              <View style={styles.modalActionButtonsRow}>
+                <Pressable
+                  onPress={handleLoadSampleTemplate}
+                  hitSlop={6}
+                  style={[styles.sampleTemplateBtn, { backgroundColor: colors.primaryLight }]}
+                >
+                  <Feather name="file-text" size={13} color={colors.primary} />
+                  <Text style={[styles.sampleTemplateBtnText, { color: colors.primary }]}>Load Example Template</Text>
+                </Pressable>
+                {bulkRawText.length > 0 && (
+                  <Pressable
+                    onPress={() => setBulkRawText("")}
+                    hitSlop={6}
+                    style={styles.clearTemplateBtn}
+                  >
+                    <Text style={[styles.clearTemplateBtnText, { color: colors.mutedForeground }]}>Clear Input</Text>
+                  </Pressable>
+                )}
+              </View>
+
               <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>PASTE JSON ARRAY</Text>
               <TextInput
                 style={[
@@ -1471,12 +1798,20 @@ export default function AdminScreen() {
                 </View>
               )}
 
-              <Pressable
-                onPress={handleRunBulkImport}
-                style={[styles.modalSubmitBtn, { backgroundColor: colors.primary, marginTop: 14 }]}
-              >
-                <Text style={styles.modalSubmitText}>Validate & Import Questions</Text>
-              </Pressable>
+              <View style={styles.modalFooterActions}>
+                <Pressable
+                  onPress={() => setIsBulkModalOpen(false)}
+                  style={[styles.modalCancelBtn, { borderColor: colors.border }]}
+                >
+                  <Text style={[styles.modalCancelText, { color: colors.foreground }]}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleRunBulkImport}
+                  style={[styles.modalConfirmBtn, { backgroundColor: colors.primary }]}
+                >
+                  <Text style={styles.modalConfirmText}>Validate & Import</Text>
+                </Pressable>
+              </View>
             </ScrollView>
           </View>
         </View>
@@ -1487,19 +1822,31 @@ export default function AdminScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-                {editingQuestion ? "Edit Trivia Question" : "Create New Question"}
-              </Text>
-              <Pressable onPress={() => setIsQuestionModalOpen(false)}>
+              <View>
+                <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+                  {editingQuestion ? "Edit Trivia Question" : "Create New Trivia Question"}
+                </Text>
+                <Text style={[styles.modalSub, { color: colors.mutedForeground }]}>
+                  {isQuestionFormValid ? "Ready to save" : "Please fill required question & 4 options"}
+                </Text>
+              </View>
+              <Pressable onPress={() => setIsQuestionModalOpen(false)} hitSlop={10}>
                 <Feather name="x" size={22} color={colors.foreground} />
               </Pressable>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} style={styles.modalScroll}>
-              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>QUESTION</Text>
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>QUESTION STATEMENT *</Text>
               <TextInput
-                style={[styles.textArea, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]}
-                placeholder="Enter question text..."
+                style={[
+                  styles.textArea,
+                  {
+                    backgroundColor: colors.background,
+                    borderColor: qFormQuestion.trim().length > 0 ? colors.border : "#EF444470",
+                    color: colors.foreground,
+                  },
+                ]}
+                placeholder="e.g. Which ancient kingdom was famous for its brass and bronze sculptures?"
                 placeholderTextColor={colors.mutedForeground}
                 multiline
                 numberOfLines={3}
@@ -1507,7 +1854,7 @@ export default function AdminScreen() {
                 onChangeText={setQFormQuestion}
               />
 
-              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>CATEGORY</Text>
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>CURRICULUM TOPIC *</Text>
               <View style={styles.catChoiceRow}>
                 {categories.map((c) => {
                   const active = qFormCategory === c.id;
@@ -1515,6 +1862,7 @@ export default function AdminScreen() {
                     <Pressable
                       key={c.id}
                       onPress={() => setQFormCategory(c.id)}
+                      hitSlop={4}
                       style={[
                         styles.catChoiceBtn,
                         {
@@ -1526,7 +1874,7 @@ export default function AdminScreen() {
                       <Text
                         style={[
                           styles.catChoiceText,
-                          { color: active ? colors.primary : colors.mutedForeground },
+                          { color: active ? colors.primary : colors.mutedForeground, fontWeight: active ? "700" : "500" },
                         ]}
                       >
                         {c.label}
@@ -1536,14 +1884,16 @@ export default function AdminScreen() {
                 })}
               </View>
 
-              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>DIFFICULTY TIER</Text>
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>DIFFICULTY TIER (Time & Multiplier) *</Text>
               <View style={styles.diffChoiceRow}>
                 {(["easy", "medium", "hard"] as const).map((d) => {
                   const active = qFormDifficulty === d;
+                  const cfg = diffMatrix[d];
                   return (
                     <Pressable
                       key={d}
                       onPress={() => setQFormDifficulty(d)}
+                      hitSlop={4}
                       style={[
                         styles.diffChoiceBtn,
                         {
@@ -1555,10 +1905,13 @@ export default function AdminScreen() {
                       <Text
                         style={[
                           styles.diffChoiceText,
-                          { color: active ? colors.primary : colors.mutedForeground, textTransform: "capitalize" },
+                          { color: active ? colors.primary : colors.mutedForeground, textTransform: "capitalize", fontWeight: active ? "700" : "500" },
                         ]}
                       >
                         {d}
+                      </Text>
+                      <Text style={{ fontSize: 10, color: active ? colors.primary : colors.mutedForeground }}>
+                        {cfg.timeLimitSeconds}s · {cfg.pointMultiplier}x
                       </Text>
                     </Pressable>
                   );
@@ -1566,15 +1919,18 @@ export default function AdminScreen() {
               </View>
 
               <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>
-                MULTIPLE CHOICE OPTIONS (Tap letter to designate correct answer)
+                MULTIPLE CHOICE OPTIONS (Tap circular letter to designate correct answer) *
               </Text>
               {[0, 1, 2, 3].map((optIdx) => {
                 const isCorrect = qFormCorrectIndex === optIdx;
                 const letter = ["A", "B", "C", "D"][optIdx];
+                const isEmpty = !qFormOptions[optIdx].trim();
                 return (
                   <View key={optIdx} style={styles.optionInputRow}>
                     <Pressable
                       onPress={() => setQFormCorrectIndex(optIdx)}
+                      hitSlop={6}
+                      accessibilityLabel={`Designate option ${letter} as correct answer`}
                       style={[
                         styles.correctRadioBtn,
                         {
@@ -1592,11 +1948,11 @@ export default function AdminScreen() {
                         styles.optionInput,
                         {
                           backgroundColor: colors.background,
-                          borderColor: isCorrect ? "#145C3A" : colors.border,
+                          borderColor: isCorrect ? "#145C3A" : isEmpty ? "#EF444450" : colors.border,
                           color: colors.foreground,
                         },
                       ]}
-                      placeholder={`Option ${letter}`}
+                      placeholder={`Option ${letter} text`}
                       placeholderTextColor={colors.mutedForeground}
                       value={qFormOptions[optIdx]}
                       onChangeText={(val) => {
@@ -1605,14 +1961,19 @@ export default function AdminScreen() {
                         setQFormOptions(next);
                       }}
                     />
+                    {isCorrect && (
+                      <View style={styles.optionCorrectIndicator}>
+                        <Feather name="check-circle" size={16} color="#145C3A" />
+                      </View>
+                    )}
                   </View>
                 );
               })}
 
-              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>TRIVIA EXPLANATION / FUN FACT</Text>
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>TRIVIA EXPLANATION / FUN FACT (Optional)</Text>
               <TextInput
                 style={[styles.textArea, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]}
-                placeholder="Trivia explanation..."
+                placeholder="Give students educational context after answering..."
                 placeholderTextColor={colors.mutedForeground}
                 multiline
                 numberOfLines={3}
@@ -1620,14 +1981,30 @@ export default function AdminScreen() {
                 onChangeText={setQFormExplanation}
               />
 
-              <Pressable
-                onPress={handleSaveQuestion}
-                style={[styles.modalSubmitBtn, { backgroundColor: colors.primary }]}
-              >
-                <Text style={styles.modalSubmitText}>
-                  {editingQuestion ? "Update Question" : "Save Question"}
-                </Text>
-              </Pressable>
+              <View style={styles.modalFooterActions}>
+                <Pressable
+                  onPress={() => setIsQuestionModalOpen(false)}
+                  style={[styles.modalCancelBtn, { borderColor: colors.border }]}
+                >
+                  <Text style={[styles.modalCancelText, { color: colors.foreground }]}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleSaveQuestion}
+                  disabled={isSavingQuestion}
+                  style={[
+                    styles.modalConfirmBtn,
+                    { backgroundColor: isQuestionFormValid ? colors.primary : colors.muted },
+                  ]}
+                >
+                  {isSavingQuestion ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.modalConfirmText}>
+                      {editingQuestion ? "Update Question" : "Save Question"}
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
             </ScrollView>
           </View>
         </View>
@@ -1639,13 +2016,13 @@ export default function AdminScreen() {
           <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>Edit Topic Metadata</Text>
-              <Pressable onPress={() => setIsCategoryModalOpen(false)}>
+              <Pressable onPress={() => setIsCategoryModalOpen(false)} hitSlop={10}>
                 <Feather name="x" size={22} color={colors.foreground} />
               </Pressable>
             </View>
 
             <View style={styles.modalBodyPadding}>
-              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>TOPIC TITLE</Text>
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>TOPIC TITLE *</Text>
               <TextInput
                 style={[styles.textInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]}
                 placeholder="Category Title"
@@ -1672,6 +2049,7 @@ export default function AdminScreen() {
                     <Pressable
                       key={c}
                       onPress={() => setCatEditColor(c)}
+                      hitSlop={6}
                       style={[
                         styles.colorSwatch,
                         { backgroundColor: c, borderColor: active ? colors.foreground : "transparent" },
@@ -1683,12 +2061,20 @@ export default function AdminScreen() {
                 })}
               </View>
 
-              <Pressable
-                onPress={handleSaveCategory}
-                style={[styles.modalSubmitBtn, { backgroundColor: colors.primary, marginTop: 24 }]}
-              >
-                <Text style={styles.modalSubmitText}>Save Topic Settings</Text>
-              </Pressable>
+              <View style={styles.modalFooterActions}>
+                <Pressable
+                  onPress={() => setIsCategoryModalOpen(false)}
+                  style={[styles.modalCancelBtn, { borderColor: colors.border }]}
+                >
+                  <Text style={[styles.modalCancelText, { color: colors.foreground }]}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleSaveCategory}
+                  style={[styles.modalConfirmBtn, { backgroundColor: colors.primary }]}
+                >
+                  <Text style={styles.modalConfirmText}>Save Settings</Text>
+                </Pressable>
+              </View>
             </View>
           </View>
         </View>
@@ -1700,13 +2086,13 @@ export default function AdminScreen() {
           <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>Create Account</Text>
-              <Pressable onPress={() => setIsUserModalOpen(false)}>
+              <Pressable onPress={() => setIsUserModalOpen(false)} hitSlop={10}>
                 <Feather name="x" size={22} color={colors.foreground} />
               </Pressable>
             </View>
 
             <View style={styles.modalBodyPadding}>
-              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>FULL NAME</Text>
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>FULL NAME *</Text>
               <TextInput
                 style={[styles.textInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]}
                 placeholder="e.g. Babatunde Raji"
@@ -1715,7 +2101,7 @@ export default function AdminScreen() {
                 onChangeText={setNewUserName}
               />
 
-              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>EMAIL ADDRESS</Text>
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>EMAIL ADDRESS *</Text>
               <TextInput
                 style={[styles.textInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]}
                 placeholder="babatunde@example.com"
@@ -1734,6 +2120,7 @@ export default function AdminScreen() {
                     <Pressable
                       key={r}
                       onPress={() => setNewUserRole(r)}
+                      hitSlop={4}
                       style={[
                         styles.roleChoiceBtn,
                         {
@@ -1745,7 +2132,7 @@ export default function AdminScreen() {
                       <Text
                         style={[
                           styles.roleChoiceText,
-                          { color: active ? colors.primary : colors.mutedForeground, textTransform: "capitalize" },
+                          { color: active ? colors.primary : colors.mutedForeground, textTransform: "capitalize", fontWeight: active ? "700" : "500" },
                         ]}
                       >
                         {r}
@@ -1755,32 +2142,109 @@ export default function AdminScreen() {
                 })}
               </View>
 
-              <Pressable
-                onPress={async () => {
-                  if (!newUserName.trim() || !newUserEmail.trim()) {
-                    Alert.alert("Required Fields", "Please provide a name and email.");
-                    return;
-                  }
-                  await addUserRecord({
-                    name: newUserName.trim(),
-                    email: newUserEmail.trim(),
-                    role: newUserRole,
-                    status: "active",
-                    quizzesPlayed: 0,
-                    accuracy: 0,
-                    highScore: 0,
-                    streak: 0,
-                  });
-                  setNewUserName("");
-                  setNewUserEmail("");
-                  setIsUserModalOpen(false);
-                  Alert.alert("User Registered", "New account added.");
-                }}
-                style={[styles.modalSubmitBtn, { backgroundColor: colors.primary, marginTop: 24 }]}
-              >
-                <Text style={styles.modalSubmitText}>Register Account</Text>
+              <View style={styles.modalFooterActions}>
+                <Pressable
+                  onPress={() => setIsUserModalOpen(false)}
+                  style={[styles.modalCancelBtn, { borderColor: colors.border }]}
+                >
+                  <Text style={[styles.modalCancelText, { color: colors.foreground }]}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  onPress={async () => {
+                    if (!newUserName.trim() || !newUserEmail.trim()) {
+                      Alert.alert("Required Fields", "Please provide a name and email.");
+                      return;
+                    }
+                    await addUserRecord({
+                      name: newUserName.trim(),
+                      email: newUserEmail.trim(),
+                      role: newUserRole,
+                      status: "active",
+                      quizzesPlayed: 0,
+                      accuracy: 0,
+                      highScore: 0,
+                      streak: 0,
+                    });
+                    setNewUserName("");
+                    setNewUserEmail("");
+                    setIsUserModalOpen(false);
+                    showNotice("success", `Registered user ${newUserName.trim()}.`);
+                  }}
+                  style={[styles.modalConfirmBtn, { backgroundColor: colors.primary }]}
+                >
+                  <Text style={styles.modalConfirmText}>Register</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ===================== HCI HELP & TIPS MODAL ===================== */}
+      <Modal visible={isHelpModalOpen} animationType="slide" transparent statusBarTranslucent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={[styles.modalTitle, { color: colors.foreground }]}>Admin Portal Guide</Text>
+                <Text style={[styles.modalSub, { color: colors.mutedForeground }]}>
+                  HCI principles & best practice guidelines
+                </Text>
+              </View>
+              <Pressable onPress={() => setIsHelpModalOpen(false)} hitSlop={10}>
+                <Feather name="x" size={22} color={colors.foreground} />
               </Pressable>
             </View>
+
+            <ScrollView style={styles.modalScroll}>
+              <View style={styles.helpSection}>
+                <View style={styles.helpHeaderRow}>
+                  <Feather name="help-circle" size={16} color={colors.primary} />
+                  <Text style={[styles.helpSectionTitle, { color: colors.foreground }]}>
+                    Question Authoring Standards
+                  </Text>
+                </View>
+                <Text style={[styles.helpSectionBody, { color: colors.mutedForeground }]}>
+                  • Ensure questions have clear, unambiguous phrasing.
+                  {"\n"}• Provide 4 distinct answer options with exactly one correct answer.
+                  {"\n"}• Add educational explanations or trivia fun facts to reinforce learning.
+                </Text>
+              </View>
+
+              <View style={styles.helpSection}>
+                <View style={styles.helpHeaderRow}>
+                  <Feather name="refresh-cw" size={16} color="#3B82F6" />
+                  <Text style={[styles.helpSectionTitle, { color: colors.foreground }]}>
+                    Cloud Sync & Engine Versions
+                  </Text>
+                </View>
+                <Text style={[styles.helpSectionBody, { color: colors.mutedForeground }]}>
+                  • Mobile students cache questions locally in SQLite for offline trivia.
+                  {"\n"}• When you edit or add questions, tap "Force Dataset Bump" so student devices know to invalidate their local cache and fetch fresh questions.
+                </Text>
+              </View>
+
+              <View style={styles.helpSection}>
+                <View style={styles.helpHeaderRow}>
+                  <Feather name="shield" size={16} color="#8B5CF6" />
+                  <Text style={[styles.helpSectionTitle, { color: colors.foreground }]}>
+                    Role Permissions (RBAC)
+                  </Text>
+                </View>
+                <Text style={[styles.helpSectionBody, { color: colors.mutedForeground }]}>
+                  • <Text style={{ fontWeight: "700" }}>Admin:</Text> Full access to questions, curriculum, engine sync, and user roles.
+                  {"\n"}• <Text style={{ fontWeight: "700" }}>Moderator:</Text> Review questions and leaderboard reports.
+                  {"\n"}• <Text style={{ fontWeight: "700" }}>Player:</Text> Standard student participant.
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={() => setIsHelpModalOpen(false)}
+                style={[styles.modalSubmitBtn, { backgroundColor: colors.primary, marginTop: 14 }]}
+              >
+                <Text style={styles.modalSubmitText}>Got It, Return to Portal</Text>
+              </Pressable>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -1816,10 +2280,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   iconButton: {
     width: 38,
     height: 38,
     borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  helpIconButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -1834,12 +2311,10 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: "#10B981",
   },
   adminStatusLabel: {
     fontSize: 10,
     fontFamily: "Inter_700Bold",
-    color: "#10B981",
     letterSpacing: 0.6,
   },
   headerTitle: {
@@ -1851,13 +2326,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
     borderWidth: 1,
   },
   exitBtnText: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
+  },
+
+  /* Feedback Banner (HCI: Visibility of System Status) */
+  feedbackBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  feedbackBannerText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    flex: 1,
   },
 
   tabsScrollWrap: {
@@ -1880,6 +2371,15 @@ const styles = StyleSheet.create({
   tabPillText: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
+  },
+  tabCountPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 8,
+  },
+  tabCountText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
   },
 
   contentContainer: {
@@ -1927,7 +2427,6 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#10B981",
   },
   heroEngineText: {
     color: "#FFFFFF",
@@ -1979,13 +2478,18 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
   },
+  kpiTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
   kpiIconWrap: {
     width: 34,
     height: 34,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
   },
   kpiNumber: {
     fontSize: 20,
@@ -2042,6 +2546,7 @@ const styles = StyleSheet.create({
 
   distRow: {
     marginBottom: 12,
+    paddingVertical: 4,
   },
   distLabelRow: {
     flexDirection: "row",
@@ -2102,7 +2607,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 12,
-    height: 42,
+    height: 44,
     borderRadius: 12,
     borderWidth: 1,
   },
@@ -2116,7 +2621,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 5,
     paddingHorizontal: 12,
-    height: 42,
+    height: 44,
     borderRadius: 12,
     borderWidth: 1,
   },
@@ -2129,7 +2634,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 5,
     paddingHorizontal: 14,
-    height: 42,
+    height: 44,
     borderRadius: 12,
   },
   addBtnText: {
@@ -2143,7 +2648,7 @@ const styles = StyleSheet.create({
   },
   filterPill: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 10,
     borderWidth: 1,
     marginRight: 8,
@@ -2160,7 +2665,7 @@ const styles = StyleSheet.create({
   },
   diffFilterBtn: {
     flex: 1,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
     alignItems: "center",
@@ -2227,8 +2732,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   actionMiniBtn: {
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
@@ -2246,7 +2751,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
     gap: 8,
@@ -2259,6 +2764,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "Inter_400Regular",
     flex: 1,
+  },
+  correctIndicatorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginLeft: "auto",
+  },
+  correctBadgeLabel: {
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+    color: "#145C3A",
   },
   qExplanationBox: {
     flexDirection: "row",
@@ -2291,6 +2807,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "Inter_400Regular",
     textAlign: "center",
+  },
+  emptyResetBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 10,
+    marginTop: 6,
+  },
+  emptyResetBtnText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
   },
 
   /* Categories Tab Styles */
@@ -2336,7 +2863,7 @@ const styles = StyleSheet.create({
   },
   catStatusBadge: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 6,
   },
   catStatusText: {
@@ -2362,9 +2889,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
   },
   editCatBtnText: {
     fontSize: 11,
@@ -2404,7 +2931,7 @@ const styles = StyleSheet.create({
   },
   miniPill: {
     paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
   },
@@ -2623,7 +3150,7 @@ const styles = StyleSheet.create({
   },
   rolePillBtn: {
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
   },
@@ -2636,7 +3163,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
     marginLeft: "auto",
@@ -2685,6 +3212,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 16,
   },
+  modalActionButtonsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  sampleTemplateBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  sampleTemplateBtnText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+  },
+  clearTemplateBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  clearTemplateBtnText: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+  },
   inputLabel: {
     fontSize: 11,
     fontFamily: "Inter_700Bold",
@@ -2707,6 +3260,36 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Inter_400Regular",
     textAlignVertical: "top",
+  },
+  modalFooterActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 18,
+    marginBottom: 8,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalCancelText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+  },
+  modalConfirmBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalConfirmText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontFamily: "Inter_700Bold",
   },
   modalSubmitBtn: {
     paddingVertical: 14,
@@ -2733,7 +3316,6 @@ const styles = StyleSheet.create({
   },
   catChoiceText: {
     fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
   },
   diffChoiceRow: {
     flexDirection: "row",
@@ -2748,7 +3330,6 @@ const styles = StyleSheet.create({
   },
   diffChoiceText: {
     fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
   },
   optionInputRow: {
     flexDirection: "row",
@@ -2757,9 +3338,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   correctRadioBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -2770,12 +3351,15 @@ const styles = StyleSheet.create({
   },
   optionInput: {
     flex: 1,
-    height: 40,
+    height: 42,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 12,
     fontSize: 13,
     fontFamily: "Inter_400Regular",
+  },
+  optionCorrectIndicator: {
+    paddingHorizontal: 4,
   },
   bulkSuccessBanner: {
     flexDirection: "row",
@@ -2836,6 +3420,28 @@ const styles = StyleSheet.create({
   },
   roleChoiceText: {
     fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
+  },
+
+  /* Help Section */
+  helpSection: {
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(150,150,150,0.2)",
+  },
+  helpHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 6,
+  },
+  helpSectionTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_700Bold",
+  },
+  helpSectionBody: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 18,
   },
 });
