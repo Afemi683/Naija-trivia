@@ -89,6 +89,93 @@ function PodiumView({ entries }: { entries: LeaderboardEntry[] }) {
   );
 }
 
+function NationalPodiumView({ scholars, currentUserId }: { scholars: any[]; currentUserId?: string }) {
+  const colors = useColors();
+  if (scholars.length < 3) return null;
+
+  const first = scholars[0];
+  const second = scholars[1];
+  const third = scholars[2];
+
+  const renderCol = (item: any, rank: number, color: string, avatarSize: number, pillarH: number) => {
+    const isMe = currentUserId === item.id;
+    const initial = (item.name ?? "S").trim().charAt(0).toUpperCase();
+
+    return (
+      <View style={[styles.nationalPodiumCol, { alignItems: "center" }]}>
+        {rank === 1 ? (
+          <MaterialCommunityIcons name="crown" size={24} color="#F59E0B" style={{ marginBottom: 2 }} />
+        ) : (
+          <View style={{ height: 18 }} />
+        )}
+
+        <View
+          style={[
+            styles.nationalPodiumAvatar,
+            {
+              width: avatarSize,
+              height: avatarSize,
+              borderRadius: avatarSize / 2,
+              borderColor: color,
+              backgroundColor: isMe ? colors.primary : colors.card,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.nationalPodiumAvatarText,
+              { color: isMe ? "#FFFFFF" : colors.foreground, fontSize: rank === 1 ? 18 : 15 },
+            ]}
+          >
+            {initial}
+          </Text>
+          <View style={[styles.nationalPodiumRankBadge, { backgroundColor: color }]}>
+            <Text style={styles.nationalPodiumRankBadgeText}>{rank}</Text>
+          </View>
+        </View>
+
+        <Text style={[styles.nationalPodiumName, { color: colors.foreground }]} numberOfLines={1}>
+          {item.name}
+        </Text>
+
+        <View style={[styles.nationalPodiumXpPill, { backgroundColor: color + "18", borderColor: color + "30" }]}>
+          <Text style={[styles.nationalPodiumXpText, { color }]}>{item.total_xp ?? 0} XP</Text>
+        </View>
+
+        <View
+          style={[
+            styles.nationalPodiumPillar,
+            {
+              height: pillarH,
+              backgroundColor: color + "20",
+              borderTopColor: color,
+              borderTopWidth: 3,
+            },
+          ]}
+        >
+          <Text style={[styles.nationalPedestalNum, { color }]}>#{rank}</Text>
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <View style={[styles.nationalPodiumWrap, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={styles.nationalPodiumHeader}>
+        <MaterialCommunityIcons name="trophy-award" size={16} color="#F59E0B" />
+        <Text style={[styles.podiumTitle, { color: colors.mutedForeground, marginBottom: 0 }]}>
+          TOP NATIONAL SCHOLARS
+        </Text>
+      </View>
+      <View style={styles.nationalPodiumRow}>
+        {renderCol(second, 2, "#94A3B8", 46, 68)}
+        {renderCol(first, 1, "#F59E0B", 56, 92)}
+        {renderCol(third, 3, "#D97706", 42, 50)}
+      </View>
+    </View>
+  );
+}
+
 function EntryRow({ entry, rank }: { entry: LeaderboardEntry; rank: number }) {
   const colors = useColors();
   const info = CATEGORIES[entry.category] ?? CATEGORIES.history;
@@ -372,6 +459,11 @@ export default function LeaderboardScreen() {
             keyExtractor={(item) => item.id}
             contentContainerStyle={[styles.listContent, { paddingBottom: botPad + 16 }]}
             showsVerticalScrollIndicator={false}
+            ListHeaderComponent={
+              nationalScholars.length >= 3 ? (
+                <NationalPodiumView scholars={nationalScholars} currentUserId={user?.id} />
+              ) : undefined
+            }
             renderItem={({ item, index }) => {
               const rank = index + 1;
               const isPodium = rank <= 3;
@@ -440,7 +532,7 @@ export default function LeaderboardScreen() {
               </Text>
               <Pressable onPress={() => router.navigate("/")}>
                 <LinearGradient
-                  colors={["#008751", "#059669"]}
+                  colors={["#145C3A", "#238451"]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.playBtn}
@@ -506,6 +598,83 @@ const styles = StyleSheet.create({
     maxWidth: 640,
     width: "100%",
     alignSelf: "center",
+  },
+  nationalPodiumWrap: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 16,
+    alignItems: "center",
+  },
+  nationalPodiumHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 12,
+  },
+  nationalPodiumRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    width: "100%",
+    paddingHorizontal: 8,
+  },
+  nationalPodiumCol: {
+    alignItems: "center",
+    flex: 1,
+    marginHorizontal: 4,
+  },
+  nationalPodiumAvatar: {
+    borderWidth: 2.5,
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+    marginBottom: 6,
+  },
+  nationalPodiumAvatarText: {
+    fontFamily: "Inter_700Bold",
+  },
+  nationalPodiumRankBadge: {
+    position: "absolute",
+    bottom: -6,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  nationalPodiumRankBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+  },
+  nationalPodiumName: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    textAlign: "center",
+    marginBottom: 4,
+  },
+  nationalPodiumXpPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  nationalPodiumXpText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+  },
+  nationalPodiumPillar: {
+    width: "100%",
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  nationalPedestalNum: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
   },
   podiumContainer: {
     borderRadius: 20,

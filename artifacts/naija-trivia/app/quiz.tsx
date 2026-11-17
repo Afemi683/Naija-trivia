@@ -1049,7 +1049,7 @@ const styles = StyleSheet.create({
   nextBtnWrap: {
     borderRadius: 16,
     overflow: "hidden",
-    shadowColor: "#008751",
+    shadowColor: "#145C3A",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,

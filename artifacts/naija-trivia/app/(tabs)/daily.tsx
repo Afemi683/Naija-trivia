@@ -298,7 +298,7 @@ export default function DailyScreen() {
               style={styles.startBtnWrap}
             >
               <LinearGradient
-                colors={["#008751", "#059669"]}
+                colors={["#145C3A", "#238451"]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.startBtn}
@@ -536,7 +536,7 @@ export default function DailyScreen() {
                 borderRadius: 16,
                 overflow: "hidden",
                 marginTop: 6,
-                shadowColor: "#008751",
+                shadowColor: "#145C3A",
                 shadowOffset: { width: 0, height: 4 },
                 shadowOpacity: 0.25,
                 shadowRadius: 8,
@@ -544,7 +544,7 @@ export default function DailyScreen() {
               }}
             >
               <LinearGradient
-                colors={["#008751", "#059669"]}
+                colors={["#145C3A", "#238451"]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={{
@@ -753,7 +753,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     paddingVertical: 16,
     gap: 10,
-    shadowColor: "#008751",
+    shadowColor: "#145C3A",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 10,

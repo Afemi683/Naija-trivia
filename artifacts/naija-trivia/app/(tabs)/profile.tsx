@@ -42,7 +42,7 @@ function InitialsAvatar({ name, size = 76 }: { name: string; size?: number }) {
 
   return (
     <LinearGradient
-      colors={["#008751", "#059669"]}
+      colors={["#145C3A", "#238451"]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={[
@@ -65,7 +65,7 @@ const avatarStyles = StyleSheet.create({
   circle: {
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#008751",
+    shadowColor: "#145C3A",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,
@@ -550,26 +550,26 @@ export default function ProfileScreen() {
                 styles.adminCard,
                 {
                   backgroundColor: colors.card,
-                  borderColor: pressed ? "#008751" : colors.border,
+                  borderColor: pressed ? colors.primary : colors.border,
                   transform: [{ scale: pressed ? 0.985 : 1 }],
                 },
               ]}
             >
               <LinearGradient
-                colors={["#00875115", "#05966905"]}
+                colors={[colors.primary + "18", colors.primaryDark + "05"]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.adminCardGradient}
               >
-                <View style={[styles.adminIconBadge, { backgroundColor: "#00875120" }]}>
-                  <MaterialCommunityIcons name="shield-crown" size={24} color="#008751" />
+                <View style={[styles.adminIconBadge, { backgroundColor: colors.primaryLight }]}>
+                  <MaterialCommunityIcons name="shield-crown" size={24} color={colors.primary} />
                 </View>
 
                 <View style={styles.adminCardBody}>
                   <View style={styles.adminTitleRow}>
                     <Text style={[styles.adminTitle, { color: colors.foreground }]}>Admin Dashboard</Text>
-                    <View style={[styles.adminPill, { backgroundColor: "#00875120" }]}>
-                      <Text style={[styles.adminPillText, { color: "#008751" }]}>ADMIN ROLE</Text>
+                    <View style={[styles.adminPill, { backgroundColor: colors.primaryLight }]}>
+                      <Text style={[styles.adminPillText, { color: colors.primary }]}>ADMIN ROLE</Text>
                     </View>
                   </View>
                   <Text style={[styles.adminDesc, { color: colors.mutedForeground }]}>
@@ -616,7 +616,7 @@ export default function ProfileScreen() {
             }}
           >
             <LinearGradient
-              colors={["#008751", "#059669"]}
+              colors={["#145C3A", "#238451"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.actionBtnPrimary}
@@ -939,7 +939,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     gap: 10,
     marginBottom: 16,
-    shadowColor: "#008751",
+    shadowColor: "#145C3A",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,

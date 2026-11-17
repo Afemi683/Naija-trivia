@@ -457,7 +457,7 @@ export default function AdminScreen() {
                   >
                     <View style={styles.qCardHeader}>
                       <View style={styles.qTags}>
-                        <View style={[styles.catTag, { backgroundColor: (catMeta?.color ?? "#008751") + "20" }]}>
+                        <View style={[styles.catTag, { backgroundColor: (catMeta?.color ?? "#145C3A") + "20" }]}>
                           <Text style={[styles.catTagText, { color: catMeta?.color ?? colors.primary }]}>
                             {catMeta?.label ?? q.category}
                           </Text>
@@ -527,25 +527,25 @@ export default function AdminScreen() {
                             style={[
                               styles.qOptionPill,
                               {
-                                backgroundColor: isCorrect ? "#00875118" : colors.background,
-                                borderColor: isCorrect ? "#008751" : colors.border,
+                                backgroundColor: isCorrect ? "#145C3A18" : colors.background,
+                                borderColor: isCorrect ? "#145C3A" : colors.border,
                               },
                             ]}
                           >
-                            <Text style={[styles.qOptionLabel, { color: isCorrect ? "#008751" : colors.mutedForeground }]}>
+                            <Text style={[styles.qOptionLabel, { color: isCorrect ? "#145C3A" : colors.mutedForeground }]}>
                               {["A", "B", "C", "D"][optIdx]}.
                             </Text>
                             <Text
                               numberOfLines={1}
                               style={[
                                 styles.qOptionText,
-                                { color: isCorrect ? "#008751" : colors.foreground, fontWeight: isCorrect ? "700" : "400" },
+                                { color: isCorrect ? "#145C3A" : colors.foreground, fontWeight: isCorrect ? "700" : "400" },
                               ]}
                             >
                               {opt}
                             </Text>
                             {isCorrect && (
-                              <Feather name="check" size={13} color="#008751" style={{ marginLeft: "auto" }} />
+                              <Feather name="check" size={13} color="#145C3A" style={{ marginLeft: "auto" }} />
                             )}
                           </View>
                         );
@@ -860,7 +860,7 @@ export default function AdminScreen() {
                           styles.userAvatar,
                           {
                             backgroundColor: isAdminRole
-                              ? "#008751"
+                              ? "#145C3A"
                               : isModRole
                               ? "#3B82F6"
                               : colors.primaryLight,
@@ -880,7 +880,7 @@ export default function AdminScreen() {
                               styles.roleBadge,
                               {
                                 backgroundColor: isAdminRole
-                                  ? "#00875120"
+                                  ? "#145C3A20"
                                   : isModRole
                                   ? "#3B82F620"
                                   : colors.border,
@@ -892,7 +892,7 @@ export default function AdminScreen() {
                                 styles.roleBadgeText,
                                 {
                                   color: isAdminRole
-                                    ? "#008751"
+                                    ? "#145C3A"
                                     : isModRole
                                     ? "#3B82F6"
                                     : colors.mutedForeground,
@@ -1117,8 +1117,8 @@ export default function AdminScreen() {
                       style={[
                         styles.correctRadioBtn,
                         {
-                          backgroundColor: isCorrect ? "#008751" : colors.background,
-                          borderColor: isCorrect ? "#008751" : colors.border,
+                          backgroundColor: isCorrect ? "#145C3A" : colors.background,
+                          borderColor: isCorrect ? "#145C3A" : colors.border,
                         },
                       ]}
                     >
@@ -1131,7 +1131,7 @@ export default function AdminScreen() {
                         styles.optionInput,
                         {
                           backgroundColor: colors.background,
-                          borderColor: isCorrect ? "#008751" : colors.border,
+                          borderColor: isCorrect ? "#145C3A" : colors.border,
                           color: colors.foreground,
                         },
                       ]}
