@@ -4,7 +4,6 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -12,7 +11,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
@@ -124,17 +122,7 @@ export default function QuizScreen() {
   const { getRandomQuestions: getAdminQuestions, settings } = useAdmin();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { resolvedScheme } = useTheme();
-  const isDark = resolvedScheme === "dark";
   const isWeb = Platform.OS === "web";
-
-  useEffect(() => {
-    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
-    if (Platform.OS === "android") {
-      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
-      (RNStatusBar as any).setTranslucent?.(true);
-    }
-  }, [isDark]);
 
   const isPracticeMode = mode === "practice";
   const cat = category ?? "history";
@@ -414,18 +402,17 @@ export default function QuizScreen() {
 
   const timerColor =
     timeLeft > 7 ? colors.primary : timeLeft > 3 ? colors.accent : colors.wrong;
-  const topPad = isWeb ? 12 : Math.max(insets.top, 6);
+  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
   const botPad = isWeb ? 24 : insets.bottom;
 
   if (!currentQuestion) return null;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar style={isDark ? "light" : "dark"} animated />
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad + 4, paddingBottom: botPad + 20 },
+          { paddingTop: topPad, paddingBottom: botPad + 20 },
         ]}
         showsVerticalScrollIndicator={false}
       >

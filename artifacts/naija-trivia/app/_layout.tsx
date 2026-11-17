@@ -10,6 +10,7 @@ import * as Notifications from "expo-notifications";
 import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
+import * as SystemUI from "expo-system-ui";
 import React, { useEffect } from "react";
 import { Platform, StatusBar as RNStatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -65,18 +66,39 @@ function ReconnectSync() {
 
 function AppStatusBar() {
   const { resolvedScheme } = useTheme();
+  const colors = useColors();
   const isDark = resolvedScheme === "dark";
 
   useEffect(() => {
-    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
+    // 1. Force native status bar icons: white on dark, dark on light
+    const barStyle = isDark ? "light-content" : "dark-content";
+    RNStatusBar.setBarStyle(barStyle, true);
+
     if (Platform.OS === "android") {
-      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
       (RNStatusBar as any).setTranslucent?.(true);
+      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
     }
-  }, [isDark]);
+
+    // 2. Set root window decor background on Android
+    SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
+
+    // 3. Set Web theme-color meta tag and HTML background
+    if (Platform.OS === "web" && typeof document !== "undefined") {
+      document.documentElement.style.backgroundColor = colors.background;
+      document.body.style.backgroundColor = colors.background;
+      let metaThemeColor = document.querySelector('meta[name="theme-color"]');
+      if (!metaThemeColor) {
+        metaThemeColor = document.createElement("meta");
+        metaThemeColor.setAttribute("name", "theme-color");
+        document.head.appendChild(metaThemeColor);
+      }
+      metaThemeColor.setAttribute("content", colors.background);
+    }
+  }, [isDark, colors.background]);
 
   return (
     <StatusBar
+      key={isDark ? "sb-dark" : "sb-light"}
       style={isDark ? "light" : "dark"}
       animated
     />

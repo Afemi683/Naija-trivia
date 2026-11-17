@@ -2,7 +2,6 @@ import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -10,7 +9,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -34,17 +32,7 @@ type AdminModularTab = "questions" | "categories" | "sync" | "users";
 export default function AdminScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { resolvedScheme } = useTheme();
-  const isDark = resolvedScheme === "dark";
   const { user, role, isAdmin, isLoading: authLoading } = useAuth();
-
-  useEffect(() => {
-    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
-    if (Platform.OS === "android") {
-      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
-      (RNStatusBar as any).setTranslucent?.(true);
-    }
-  }, [isDark]);
   const {
     questions,
     addQuestion,
@@ -266,8 +254,7 @@ export default function AdminScreen() {
 
   // Admin Dashboard Main View (4 Modular Tabs)
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      <StatusBar style={isDark ? "light" : "dark"} animated />
+    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top > 0 ? insets.top : 4 }]}>
       {/* Top Header */}
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <View style={styles.headerLeft}>

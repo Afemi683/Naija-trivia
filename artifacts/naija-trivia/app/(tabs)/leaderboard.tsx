@@ -2,7 +2,6 @@ import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -10,7 +9,6 @@ import {
   FlatList,
   Platform,
   Pressable,
-  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
@@ -174,16 +172,7 @@ export default function LeaderboardScreen() {
   const [nationalScholars, setNationalScholars] = useState<any[]>([]);
   const [loadingNational, setLoadingNational] = useState(false);
   const isWeb = Platform.OS === "web";
-
-  useEffect(() => {
-    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
-    if (Platform.OS === "android") {
-      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
-      (RNStatusBar as any).setTranslucent?.(true);
-    }
-  }, [isDark]);
-
-  const topPad = isWeb ? 12 : Math.max(insets.top, 6);
+  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
   const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
 
   const filtered = filter === ALL ? leaderboard : leaderboard.filter((e) => e.category === filter);
@@ -250,9 +239,8 @@ export default function LeaderboardScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar style={isDark ? "light" : "dark"} animated />
       {/* Top Header */}
-      <View style={[styles.header, { paddingTop: topPad + 4, borderBottomColor: colors.border }]}>
+      <View style={[styles.header, { paddingTop: topPad, borderBottomColor: colors.border }]}>
         <View>
           <Text style={[styles.headerTitle, { color: colors.foreground }]}>Leaderboard</Text>
           <Text style={[styles.headerSubtitle, { color: colors.mutedForeground }]}>

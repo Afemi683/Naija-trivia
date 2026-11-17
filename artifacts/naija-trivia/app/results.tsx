@@ -4,7 +4,6 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -13,7 +12,6 @@ import {
   Pressable,
   ScrollView,
   Share,
-  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
@@ -38,19 +36,9 @@ export default function ResultsScreen() {
 
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { resolvedScheme } = useTheme();
-  const isDark = resolvedScheme === "dark";
   const { addEntry } = useGame();
   const saved = useRef(false);
   const isWeb = Platform.OS === "web";
-
-  useEffect(() => {
-    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
-    if (Platform.OS === "android") {
-      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
-      (RNStatusBar as any).setTranslucent?.(true);
-    }
-  }, [isDark]);
 
   const category = (params.category ?? "history") as Category;
   const score = parseInt(params.score ?? params.finalScore ?? "0", 10);
@@ -126,7 +114,7 @@ export default function ResultsScreen() {
 
   const info = CATEGORIES[category] ?? CATEGORIES.history;
   const timeSec = Math.round(timeMs / 1000);
-  const topPad = isWeb ? 12 : Math.max(insets.top, 6);
+  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
   const botPad = isWeb ? 24 : insets.bottom;
 
   const grade =
@@ -151,11 +139,10 @@ export default function ResultsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar style={isDark ? "light" : "dark"} animated />
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad + 4, paddingBottom: botPad + 20 },
+          { paddingTop: topPad, paddingBottom: botPad + 20 },
         ]}
         showsVerticalScrollIndicator={false}
       >

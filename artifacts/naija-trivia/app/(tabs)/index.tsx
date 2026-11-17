@@ -3,14 +3,12 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Platform,
   Pressable,
   ScrollView,
-  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
@@ -665,27 +663,16 @@ export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user, isGuest } = useAuth();
-  const { resolvedScheme } = useTheme();
-  const isDark = resolvedScheme === "dark";
   const isWeb = Platform.OS === "web";
 
-  // Compact top spacing directly below status bar without excessive gap
-  const topPad = isWeb ? 10 : Math.max(insets.top, 6);
+  // Streamlined top spacing flush with status bar
+  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
   const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
 
   const displayName = user?.name || (isGuest ? "Chief" : "Champion");
 
-  useEffect(() => {
-    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
-    if (Platform.OS === "android") {
-      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
-      (RNStatusBar as any).setTranslucent?.(true);
-    }
-  }, [isDark]);
-
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar style={isDark ? "light" : "dark"} animated />
       <ScrollView
         contentContainerStyle={[
           styles.scroll,

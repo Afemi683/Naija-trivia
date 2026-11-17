@@ -2,7 +2,6 @@ import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
 import {
   Alert,
@@ -10,7 +9,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar as RNStatusBar,
   StyleSheet,
   Switch,
   Text,
@@ -246,20 +244,12 @@ export default function ProfileScreen() {
   const notif = useNotifications();
   const [isSoundMuted, setIsSoundMuted] = useState(soundEffects.getSfxMuted());
 
-  useEffect(() => {
-    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
-    if (Platform.OS === "android") {
-      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
-      (RNStatusBar as any).setTranslucent?.(true);
-    }
-  }, [isDark]);
-
   // Edit Name Modal State
   const [isEditNameModalOpen, setIsEditNameModalOpen] = useState(false);
   const [editNameInput, setEditNameInput] = useState(user?.name ?? "");
   const [isSavingName, setIsSavingName] = useState(false);
 
-  const topPad = isWeb ? 12 : Math.max(insets.top, 6);
+  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
   const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
 
   const totalGames = leaderboard.length;
@@ -311,11 +301,10 @@ export default function ProfileScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar style={isDark ? "light" : "dark"} animated />
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad + 4, paddingBottom: botPad + 16 },
+          { paddingTop: topPad, paddingBottom: botPad + 16 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -720,7 +709,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   topHeader: {
-    marginBottom: 16,
+    marginBottom: 10,
   },
   pageTitle: {
     fontSize: 26,

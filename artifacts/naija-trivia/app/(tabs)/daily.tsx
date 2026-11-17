@@ -1,7 +1,6 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -9,7 +8,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
@@ -159,14 +157,6 @@ export default function DailyScreen() {
   const isWeb = Platform.OS === "web";
   const { daily, completeDailyChallenge, hasDailyBeenPlayed } = useGame();
 
-  useEffect(() => {
-    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
-    if (Platform.OS === "android") {
-      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
-      (RNStatusBar as any).setTranslucent?.(true);
-    }
-  }, [isDark]);
-
   const today = getTodayDateString();
   const alreadyPlayed = hasDailyBeenPlayed(today);
 
@@ -181,7 +171,7 @@ export default function DailyScreen() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cardAnim = useRef(new Animated.Value(0)).current;
 
-  const topPad = isWeb ? 12 : Math.max(insets.top, 6);
+  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
   const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
 
   const dates = getLastNDates(CALENDAR_DAYS);
@@ -260,11 +250,10 @@ export default function DailyScreen() {
     const isDone = phase === "done";
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <StatusBar style={isDark ? "light" : "dark"} animated />
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
-            { paddingTop: topPad + 4, paddingBottom: botPad + 16 },
+            { paddingTop: topPad, paddingBottom: botPad + 16 },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -364,11 +353,10 @@ export default function DailyScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar style={isDark ? "light" : "dark"} animated />
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad + 4, paddingBottom: botPad + 16 },
+          { paddingTop: topPad, paddingBottom: botPad + 16 },
         ]}
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
@@ -589,7 +577,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   topHeader: {
-    marginBottom: 20,
+    marginBottom: 12,
   },
   headerTitle: {
     fontSize: 26,

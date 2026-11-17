@@ -87,7 +87,7 @@ export function OnboardingModal({
       <StatusBar
         style={resolvedScheme === "dark" ? "light" : "dark"}
       />
-      <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + 16 }]}>
+      <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top > 0 ? insets.top : 8, paddingBottom: insets.bottom + 16 }]}>
         {/* Top Header with Skip */}
         <View style={styles.topBar}>
           <View style={styles.flagBadge}>
