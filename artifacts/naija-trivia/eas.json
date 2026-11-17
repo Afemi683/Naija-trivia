@@ -1,6 +1,7 @@
 {
   "cli": {
-    "version": ">= 15.0.0"
+    "version": ">= 15.0.0",
+    "appVersionSource": "remote"
   },
   "build": {
     "development": {
@@ -11,11 +12,19 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://ddifjiglilhrnuwtqpcm.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRkaWZqaWdsaWxocm51d3RxcGNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NTkwMDIsImV4cCI6MjExMDEzNTAwMn0.In6GdxImE_Wgs58welh9JCr2az8ocyO0Iqs7c3ffB5k"
       }
     },
     "production": {
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://ddifjiglilhrnuwtqpcm.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRkaWZqaWdsaWxocm51d3RxcGNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NTkwMDIsImV4cCI6MjExMDEzNTAwMn0.In6GdxImE_Wgs58welh9JCr2az8ocyO0Iqs7c3ffB5k"
       }
     }
   },
