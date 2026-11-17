@@ -11,7 +11,7 @@ import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
-import { Platform } from "react-native";
+import { Platform, StatusBar as RNStatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -65,10 +65,19 @@ function ReconnectSync() {
 
 function AppStatusBar() {
   const { resolvedScheme } = useTheme();
+  const isDark = resolvedScheme === "dark";
+
+  useEffect(() => {
+    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
+    if (Platform.OS === "android") {
+      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
+      (RNStatusBar as any).setTranslucent?.(true);
+    }
+  }, [isDark]);
 
   return (
     <StatusBar
-      style={resolvedScheme === "dark" ? "light" : "dark"}
+      style={isDark ? "light" : "dark"}
       animated
     />
   );

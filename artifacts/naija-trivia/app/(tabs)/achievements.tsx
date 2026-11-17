@@ -154,7 +154,7 @@ export default function AchievementsScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Top Header */}
-      <View style={[styles.header, { paddingTop: isWeb ? 24 : insets.top + 10, borderBottomColor: colors.border }]}>
+      <View style={[styles.header, { paddingTop: isWeb ? 12 : Math.max(insets.top, 6) + 4, borderBottomColor: colors.border }]}>
         <View style={styles.headerTitleRow}>
           <View>
             <Text style={[styles.superTitle, { color: colors.primary }]}>SCHOLAR GAMIFICATION</Text>

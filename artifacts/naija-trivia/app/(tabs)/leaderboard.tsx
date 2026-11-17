@@ -170,8 +170,8 @@ export default function LeaderboardScreen() {
   const [loadingNational, setLoadingNational] = useState(false);
   const isWeb = Platform.OS === "web";
 
-  const topPad = isWeb ? 40 : insets.top;
-  const botPad = (isWeb ? 34 : insets.bottom) + TAB_BAR_H;
+  const topPad = isWeb ? 12 : Math.max(insets.top, 6);
+  const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
 
   const filtered = filter === ALL ? leaderboard : leaderboard.filter((e) => e.category === filter);
 
@@ -238,7 +238,7 @@ export default function LeaderboardScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Top Header */}
-      <View style={[styles.header, { paddingTop: topPad + 16, borderBottomColor: colors.border }]}>
+      <View style={[styles.header, { paddingTop: topPad + 4, borderBottomColor: colors.border }]}>
         <View>
           <Text style={[styles.headerTitle, { color: colors.foreground }]}>Leaderboard</Text>
           <Text style={[styles.headerSubtitle, { color: colors.mutedForeground }]}>

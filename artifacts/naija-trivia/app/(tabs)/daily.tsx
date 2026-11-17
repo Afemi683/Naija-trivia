@@ -168,8 +168,8 @@ export default function DailyScreen() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cardAnim = useRef(new Animated.Value(0)).current;
 
-  const topPad = isWeb ? 40 : insets.top;
-  const botPad = (isWeb ? 34 : insets.bottom) + TAB_BAR_H;
+  const topPad = isWeb ? 12 : Math.max(insets.top, 6);
+  const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
 
   const dates = getLastNDates(CALENDAR_DAYS);
   const currentQ = questions[currentIndex];
@@ -250,7 +250,7 @@ export default function DailyScreen() {
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
-            { paddingTop: topPad + 16, paddingBottom: botPad + 16 },
+            { paddingTop: topPad + 4, paddingBottom: botPad + 16 },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -353,7 +353,7 @@ export default function DailyScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad + 12, paddingBottom: botPad + 16 },
+          { paddingTop: topPad + 4, paddingBottom: botPad + 16 },
         ]}
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}

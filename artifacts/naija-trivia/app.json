@@ -8,7 +8,6 @@
     "scheme": "naija-trivia",
     "userInterfaceStyle": "automatic",
     "androidStatusBar": {
-      "barStyle": "dark-content",
       "backgroundColor": "#00000000",
       "translucent": true
     },
