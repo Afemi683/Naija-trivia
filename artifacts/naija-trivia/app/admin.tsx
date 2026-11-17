@@ -32,9 +32,6 @@ export default function AdminScreen() {
   const insets = useSafeAreaInsets();
   const { user, role, isAdmin, isLoading: authLoading } = useAuth();
   const {
-    isAdminUnlocked,
-    unlockAdmin,
-    lockAdmin,
     questions,
     addQuestion,
     updateQuestion,
@@ -66,10 +63,6 @@ export default function AdminScreen() {
 
   // Active Modular Tab
   const [activeTab, setActiveTab] = useState<AdminModularTab>("questions");
-
-  // Secondary Security PIN
-  const [pinInput, setPinInput] = useState("");
-  const [pinError, setPinError] = useState(false);
 
   // Question Bank State
   const [questionSearch, setQuestionSearch] = useState("");
@@ -123,39 +116,6 @@ export default function AdminScreen() {
       syncService.getSyncStatus().then(setSyncStatus);
     }
   }, [activeTab]);
-
-  // Secondary PIN Keypad Handler
-  const handlePinPress = (char: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setPinError(false);
-    if (char === "C") {
-      setPinInput("");
-      return;
-    }
-    if (char === "DEL") {
-      setPinInput((prev) => prev.slice(0, -1));
-      return;
-    }
-    if (pinInput.length < 4) {
-      const nextPin = pinInput + char;
-      setPinInput(nextPin);
-      if (nextPin.length === 4) {
-        const success = unlockAdmin(nextPin);
-        if (success) {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          setPinInput("");
-        } else {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          setPinError(true);
-        }
-      }
-    }
-  };
-
-  const handleQuickUnlock = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    unlockAdmin(settings.adminPin);
-  };
 
   // Open Question Modal
   const handleOpenAddQuestion = () => {
@@ -290,103 +250,6 @@ export default function AdminScreen() {
     );
   }
 
-  // Secondary PIN Gate
-  if (!isAdminUnlocked) {
-    return (
-      <View style={[styles.gateContainer, { backgroundColor: colors.background, paddingTop: insets.top + 20 }]}>
-        <View style={styles.gateCard}>
-          <LinearGradient
-            colors={["#008751", "#059669"]}
-            style={styles.gateIconBadge}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-          >
-            <MaterialCommunityIcons name="shield-lock" size={36} color="#FFFFFF" />
-          </LinearGradient>
-
-          <Text style={[styles.gateTitle, { color: colors.foreground }]}>Admin Security Gate</Text>
-          <Text style={[styles.gateSubtitle, { color: colors.mutedForeground }]}>
-            Administrator session verified ({user.email}). Confirm master PIN to enter the control system.
-          </Text>
-
-          {/* PIN Indicators */}
-          <View style={styles.pinDotsRow}>
-            {[0, 1, 2, 3].map((idx) => {
-              const filled = pinInput.length > idx;
-              return (
-                <View
-                  key={idx}
-                  style={[
-                    styles.pinDot,
-                    {
-                      backgroundColor: filled
-                        ? pinError
-                          ? "#EF4444"
-                          : "#008751"
-                        : "transparent",
-                      borderColor: pinError ? "#EF4444" : filled ? "#008751" : colors.border,
-                    },
-                  ]}
-                />
-              );
-            })}
-          </View>
-
-          {pinError && (
-            <Text style={styles.pinErrorText}>Invalid security PIN. Please try again.</Text>
-          )}
-
-          {/* Keypad */}
-          <View style={styles.keypadGrid}>
-            {[
-              ["1", "2", "3"],
-              ["4", "5", "6"],
-              ["7", "8", "9"],
-              ["C", "0", "DEL"],
-            ].map((row, rIdx) => (
-              <View key={rIdx} style={styles.keypadRow}>
-                {row.map((k) => (
-                  <Pressable
-                    key={k}
-                    style={({ pressed }) => [
-                      styles.keypadKey,
-                      {
-                        backgroundColor: pressed ? colors.primaryLight : colors.card,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                    onPress={() => handlePinPress(k)}
-                  >
-                    {k === "DEL" ? (
-                      <Feather name="delete" size={20} color={colors.foreground} />
-                    ) : (
-                      <Text style={[styles.keypadKeyText, { color: colors.foreground }]}>{k}</Text>
-                    )}
-                  </Pressable>
-                ))}
-              </View>
-            ))}
-          </View>
-
-          <Pressable
-            onPress={handleQuickUnlock}
-            style={[styles.quickUnlockBtn, { backgroundColor: colors.primaryLight }]}
-          >
-            <MaterialCommunityIcons name="lightning-bolt" size={18} color="#008751" />
-            <Text style={styles.quickUnlockText}>Quick Unlock (PIN: {settings.adminPin})</Text>
-          </Pressable>
-
-          <Pressable onPress={() => router.back()} style={styles.gateBackBtn}>
-            <Feather name="arrow-left" size={16} color={colors.mutedForeground} />
-            <Text style={[styles.gateBackText, { color: colors.mutedForeground }]}>
-              Return to Profile
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-    );
-  }
-
   // Admin Dashboard Main View (4 Modular Tabs)
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
@@ -412,14 +275,13 @@ export default function AdminScreen() {
 
         <Pressable
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            lockAdmin();
-            Alert.alert("Locked", "Admin dashboard locked.");
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.back();
           }}
-          style={[styles.lockBtn, { backgroundColor: "#EF444415", borderColor: "#EF444440" }]}
+          style={[styles.exitBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
         >
-          <Feather name="lock" size={15} color="#EF4444" />
-          <Text style={styles.lockBtnText}>Lock</Text>
+          <Feather name="log-out" size={15} color={colors.foreground} />
+          <Text style={[styles.exitBtnText, { color: colors.foreground }]}>Exit</Text>
         </Pressable>
       </View>
 
@@ -1409,97 +1271,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 20,
   },
-  gateCard: {
-    width: "100%",
-    maxWidth: 380,
-    alignItems: "center",
-  },
-  gateIconBadge: {
-    width: 72,
-    height: 72,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 20,
-  },
   gateTitle: {
     fontSize: 24,
     fontFamily: "Inter_700Bold",
     marginBottom: 8,
     textAlign: "center",
-  },
-  gateSubtitle: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    textAlign: "center",
-    lineHeight: 19,
-    marginBottom: 24,
-    paddingHorizontal: 12,
-  },
-  pinDotsRow: {
-    flexDirection: "row",
-    gap: 16,
-    marginBottom: 16,
-  },
-  pinDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 2,
-  },
-  pinErrorText: {
-    color: "#EF4444",
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-    marginBottom: 12,
-  },
-  keypadGrid: {
-    width: "100%",
-    maxWidth: 280,
-    gap: 10,
-    marginVertical: 14,
-  },
-  keypadRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  keypadKey: {
-    flex: 1,
-    height: 56,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  keypadKeyText: {
-    fontSize: 20,
-    fontFamily: "Inter_600SemiBold",
-  },
-  quickUnlockBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 14,
-    marginTop: 16,
-  },
-  quickUnlockText: {
-    color: "#008751",
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-  },
-  gateBackBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 20,
-    padding: 8,
-  },
-  gateBackText: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
   },
 
   container: { flex: 1 },
@@ -1545,7 +1321,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontFamily: "Inter_700Bold",
   },
-  lockBtn: {
+  exitBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
@@ -1554,8 +1330,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
   },
-  lockBtnText: {
-    color: "#EF4444",
+  exitBtnText: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
   },

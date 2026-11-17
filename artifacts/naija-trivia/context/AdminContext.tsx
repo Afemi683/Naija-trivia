@@ -167,7 +167,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = useState<CategoryMetadata[]>([]);
   const [users, setUsers] = useState<AdminUserRecord[]>(DEFAULT_USERS);
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
-  const [isAdminUnlocked, setIsAdminUnlocked] = useState(false);
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
 
   // Initialize Categories with Question Counts
@@ -438,22 +438,19 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // ─────────────────────────────────────────────────────────────
-  // Admin Security Gate
+  // Admin Security Access (Controlled via Role-Based Authentication)
   // ─────────────────────────────────────────────────────────────
 
   const unlockAdmin = useCallback(
-    (pin: string): boolean => {
-      if (pin === settings.adminPin || pin === "1960") {
-        setIsAdminUnlocked(true);
-        return true;
-      }
-      return false;
+    (_pin?: string): boolean => {
+      setIsAdminUnlocked(true);
+      return true;
     },
-    [settings.adminPin]
+    []
   );
 
   const lockAdmin = useCallback(() => {
-    setIsAdminUnlocked(false);
+    // Role-based auth governs access; no secondary lock
   }, []);
 
   return (

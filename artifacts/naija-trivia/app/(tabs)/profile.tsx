@@ -566,8 +566,8 @@ export default function ProfileScreen() {
                 <View style={styles.adminCardBody}>
                   <View style={styles.adminTitleRow}>
                     <Text style={[styles.adminTitle, { color: colors.foreground }]}>Admin Dashboard</Text>
-                    <View style={[styles.adminPill, { backgroundColor: "#F59E0B20" }]}>
-                      <Text style={styles.adminPillText}>PIN PROTECTED</Text>
+                    <View style={[styles.adminPill, { backgroundColor: "#00875120" }]}>
+                      <Text style={[styles.adminPillText, { color: "#008751" }]}>ADMIN ROLE</Text>
                     </View>
                   </View>
                   <Text style={[styles.adminDesc, { color: colors.mutedForeground }]}>
