@@ -1,13 +1,25 @@
 import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
+import { Audio } from "expo-av";
 import { SOUND_DATA_URIS, SoundKey } from "./SoundAssets";
 
 type AudioListener = () => void;
+
+const NATIVE_SOUND_FILES: Record<SoundKey, any> = {
+  bg_music: require("../assets/audio/bg_music.wav"),
+  correct: require("../assets/audio/correct.wav"),
+  wrong: require("../assets/audio/wrong.wav"),
+  drum: require("../assets/audio/drum.wav"),
+  tick: require("../assets/audio/tick.wav"),
+  streak: require("../assets/audio/streak.wav"),
+};
 
 class SoundEffectsService {
   private isSfxMuted: boolean = false;
   private isMusicMuted: boolean = false;
   private isMusicPlaying: boolean = false;
+  private nativeBgSound: Audio.Sound | null = null;
+  private nativeAudioInitialized: boolean = false;
   private bgAudioElement: any = null;
   private audioCache: Partial<Record<SoundKey, any>> = {};
   private listeners: Set<AudioListener> = new Set();
@@ -17,7 +29,26 @@ class SoundEffectsService {
     this.initAudio();
   }
 
+  private async initNativeAudio() {
+    if (this.nativeAudioInitialized || Platform.OS === "web") return;
+    try {
+      await Audio.setAudioModeAsync({
+        playsInSilentModeIOS: true,
+        staysActiveInBackground: false,
+        shouldDuckAndroid: true,
+      });
+      this.nativeAudioInitialized = true;
+    } catch (e) {
+      console.warn("Native audio mode init warning:", e);
+    }
+  }
+
   private initAudio() {
+    if (Platform.OS !== "web") {
+      this.initNativeAudio().catch(() => {});
+      return;
+    }
+
     if (Platform.OS === "web" && typeof window !== "undefined") {
       try {
         // Pre-instantiate audio objects
@@ -32,12 +63,12 @@ class SoundEffectsService {
         if (this.audioCache.bg_music) {
           this.bgAudioElement = this.audioCache.bg_music;
           this.bgAudioElement.loop = true;
-          this.bgAudioElement.volume = 0.22;
+          this.bgAudioElement.volume = 0.3;
         }
 
         this.setupUserGestureUnlock();
       } catch (e) {
-        console.warn("Audio initialization warning:", e);
+        console.warn("Web audio initialization warning:", e);
       }
     }
   }
@@ -78,6 +109,28 @@ class SoundEffectsService {
 
   private playSound(key: SoundKey, volume = 0.8) {
     if (this.isSfxMuted) return;
+
+    if (Platform.OS !== "web") {
+      const file = NATIVE_SOUND_FILES[key];
+      if (file) {
+        this.initNativeAudio().catch(() => {});
+        Audio.Sound.createAsync(
+          file,
+          { shouldPlay: true, volume: Math.max(0, Math.min(1, volume)) }
+        )
+          .then(({ sound }) => {
+            sound.setOnPlaybackStatusUpdate((status) => {
+              if (status.isLoaded && status.didJustFinish) {
+                sound.unloadAsync().catch(() => {});
+              }
+            });
+          })
+          .catch((err) => {
+            console.warn(`Native sound effect error for [${key}]:`, err);
+          });
+      }
+      return;
+    }
 
     if (Platform.OS === "web" && typeof window !== "undefined") {
       try {
@@ -129,17 +182,38 @@ class SoundEffectsService {
     return this.isMusicPlaying && !this.isMusicMuted;
   }
 
-  public startBackgroundMusic() {
+  public async startBackgroundMusic() {
     this.isMusicMuted = false;
     this.isMusicPlaying = true;
     this.notify();
+
+    if (Platform.OS !== "web") {
+      try {
+        await this.initNativeAudio();
+        if (this.nativeBgSound) {
+          await this.nativeBgSound.setPositionAsync(0);
+          await this.nativeBgSound.setIsLoopingAsync(true);
+          await this.nativeBgSound.setVolumeAsync(0.35);
+          await this.nativeBgSound.playAsync();
+        } else {
+          const { sound } = await Audio.Sound.createAsync(
+            NATIVE_SOUND_FILES.bg_music,
+            { isLooping: true, volume: 0.35, shouldPlay: true }
+          );
+          this.nativeBgSound = sound;
+        }
+      } catch (err) {
+        console.warn("Native BGM playback error:", err);
+      }
+      return;
+    }
 
     if (Platform.OS === "web" && typeof window !== "undefined") {
       try {
         if (!this.bgAudioElement) {
           this.bgAudioElement = new window.Audio(SOUND_DATA_URIS.bg_music);
           this.bgAudioElement.loop = true;
-          this.bgAudioElement.volume = 0.22;
+          this.bgAudioElement.volume = 0.3;
         }
         this.bgAudioElement.currentTime = 0;
         this.bgAudioElement.play().catch((err: any) => {
@@ -149,9 +223,18 @@ class SoundEffectsService {
     }
   }
 
-  public stopBackgroundMusic() {
+  public async stopBackgroundMusic() {
     this.isMusicPlaying = false;
     this.notify();
+
+    if (Platform.OS !== "web") {
+      if (this.nativeBgSound) {
+        try {
+          await this.nativeBgSound.pauseAsync();
+        } catch (e) {}
+      }
+      return;
+    }
 
     if (this.bgAudioElement) {
       try {
