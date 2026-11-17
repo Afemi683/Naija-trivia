@@ -4,6 +4,7 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -12,6 +13,7 @@ import {
   Pressable,
   ScrollView,
   Share,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
@@ -19,6 +21,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useGame } from "@/context/GameContext";
+import { useTheme } from "@/context/ThemeContext";
 import { CATEGORIES, Category } from "@/data/questions";
 import { useColors } from "@/hooks/useColors";
 import soundEffects from "@/services/SoundEffects";
@@ -35,9 +38,19 @@ export default function ResultsScreen() {
 
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { resolvedScheme } = useTheme();
+  const isDark = resolvedScheme === "dark";
   const { addEntry } = useGame();
   const saved = useRef(false);
   const isWeb = Platform.OS === "web";
+
+  useEffect(() => {
+    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
+    if (Platform.OS === "android") {
+      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
+      (RNStatusBar as any).setTranslucent?.(true);
+    }
+  }, [isDark]);
 
   const category = (params.category ?? "history") as Category;
   const score = parseInt(params.score ?? params.finalScore ?? "0", 10);
@@ -138,6 +151,7 @@ export default function ResultsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar style={isDark ? "light" : "dark"} animated />
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
@@ -253,7 +267,7 @@ export default function ResultsScreen() {
             }}
           >
             <LinearGradient
-              colors={["#008751", "#059669"]}
+              colors={["#145C3A", "#238451"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.primaryBtn}

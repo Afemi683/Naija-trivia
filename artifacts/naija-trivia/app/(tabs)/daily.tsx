@@ -1,6 +1,7 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
+import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -8,6 +9,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
@@ -15,6 +17,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useGame } from "@/context/GameContext";
+import { useTheme } from "@/context/ThemeContext";
 import {
   DAILY_QUESTION_COUNT,
   getLastNDates,
@@ -151,8 +154,18 @@ function CalendarStrip({
 export default function DailyScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { resolvedScheme } = useTheme();
+  const isDark = resolvedScheme === "dark";
   const isWeb = Platform.OS === "web";
   const { daily, completeDailyChallenge, hasDailyBeenPlayed } = useGame();
+
+  useEffect(() => {
+    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
+    if (Platform.OS === "android") {
+      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
+      (RNStatusBar as any).setTranslucent?.(true);
+    }
+  }, [isDark]);
 
   const today = getTodayDateString();
   const alreadyPlayed = hasDailyBeenPlayed(today);
@@ -247,6 +260,7 @@ export default function DailyScreen() {
     const isDone = phase === "done";
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <StatusBar style={isDark ? "light" : "dark"} animated />
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
@@ -350,6 +364,7 @@ export default function DailyScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar style={isDark ? "light" : "dark"} animated />
       <ScrollView
         contentContainerStyle={[
           styles.scroll,

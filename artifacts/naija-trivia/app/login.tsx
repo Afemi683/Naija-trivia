@@ -1,6 +1,7 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useState } from "react";
+import { StatusBar } from "expo-status-bar";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -9,6 +10,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -17,6 +19,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import { useColors } from "@/hooks/useColors";
 import { supabase } from "@/lib/supabase";
 
@@ -137,8 +140,18 @@ function FormInput({
 
 export default function LoginScreen() {
   const colors = useColors();
+  const { resolvedScheme } = useTheme();
+  const isDark = resolvedScheme === "dark";
   const { login, register, continueAsGuest } = useAuth();
   const [mode, setMode] = useState<"login" | "register">("login");
+
+  useEffect(() => {
+    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
+    if (Platform.OS === "android") {
+      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
+      (RNStatusBar as any).setTranslucent?.(true);
+    }
+  }, [isDark]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -214,6 +227,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+      <StatusBar style={isDark ? "light" : "dark"} animated />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
@@ -226,10 +240,10 @@ export default function LoginScreen() {
           {/* Header Hero */}
           <View style={styles.header}>
             <View style={styles.flagPill}>
-              <View style={[styles.flagDot, { backgroundColor: "#008751" }]} />
+              <View style={[styles.flagDot, { backgroundColor: "#145C3A" }]} />
               <View style={[styles.flagDot, { backgroundColor: "#FFFFFF" }]} />
-              <View style={[styles.flagDot, { backgroundColor: "#008751" }]} />
-              <Text style={[styles.flagText, { color: colors.primary }]}>NIGERIA TRIVIA</Text>
+              <View style={[styles.flagDot, { backgroundColor: "#145C3A" }]} />
+              <Text style={[styles.flagText, { color: colors.primary }]}>NAIJA TRIVIA</Text>
             </View>
 
             <View style={[styles.logoIconWrap, { backgroundColor: colors.card, borderColor: colors.border }]}>

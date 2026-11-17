@@ -4,6 +4,7 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -11,6 +12,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
@@ -20,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAdmin } from "@/context/AdminContext";
 import { useAuth } from "@/context/AuthContext";
 import { useNetwork } from "@/context/NetworkContext";
+import { useTheme } from "@/context/ThemeContext";
 import { getOfflineQuestions } from "@/data/offline-questions";
 import { CATEGORIES, Category, Difficulty, Question, getRandomQuestions } from "@/data/questions";
 import { useColors } from "@/hooks/useColors";
@@ -121,7 +124,17 @@ export default function QuizScreen() {
   const { getRandomQuestions: getAdminQuestions, settings } = useAdmin();
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { resolvedScheme } = useTheme();
+  const isDark = resolvedScheme === "dark";
   const isWeb = Platform.OS === "web";
+
+  useEffect(() => {
+    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
+    if (Platform.OS === "android") {
+      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
+      (RNStatusBar as any).setTranslucent?.(true);
+    }
+  }, [isDark]);
 
   const isPracticeMode = mode === "practice";
   const cat = category ?? "history";
@@ -408,6 +421,7 @@ export default function QuizScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar style={isDark ? "light" : "dark"} animated />
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
@@ -747,7 +761,7 @@ export default function QuizScreen() {
               style={styles.nextBtnWrap}
             >
               <LinearGradient
-                colors={["#008751", "#059669"]}
+                colors={["#145C3A", "#238451"]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.nextBtn}

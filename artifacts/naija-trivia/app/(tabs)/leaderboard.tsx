@@ -2,6 +2,7 @@ import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -9,6 +10,7 @@ import {
   FlatList,
   Platform,
   Pressable,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
@@ -18,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { LeaderboardEntry, useGame } from "@/context/GameContext";
 import { useNetwork } from "@/context/NetworkContext";
+import { useTheme } from "@/context/ThemeContext";
 import { CATEGORIES, Category } from "@/data/questions";
 import { useColors } from "@/hooks/useColors";
 import { supabase } from "@/lib/supabase";
@@ -161,6 +164,8 @@ function EntryRow({ entry, rank }: { entry: LeaderboardEntry; rank: number }) {
 export default function LeaderboardScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { resolvedScheme } = useTheme();
+  const isDark = resolvedScheme === "dark";
   const { leaderboard, clearLeaderboard } = useGame();
   const { isOnline } = useNetwork();
   const { user } = useAuth();
@@ -169,6 +174,14 @@ export default function LeaderboardScreen() {
   const [nationalScholars, setNationalScholars] = useState<any[]>([]);
   const [loadingNational, setLoadingNational] = useState(false);
   const isWeb = Platform.OS === "web";
+
+  useEffect(() => {
+    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
+    if (Platform.OS === "android") {
+      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
+      (RNStatusBar as any).setTranslucent?.(true);
+    }
+  }, [isDark]);
 
   const topPad = isWeb ? 12 : Math.max(insets.top, 6);
   const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
@@ -237,6 +250,7 @@ export default function LeaderboardScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar style={isDark ? "light" : "dark"} animated />
       {/* Top Header */}
       <View style={[styles.header, { paddingTop: topPad + 4, borderBottomColor: colors.border }]}>
         <View>

@@ -1,9 +1,11 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import React from "react";
+import { StatusBar } from "expo-status-bar";
+import React, { useEffect } from "react";
 import {
   Platform,
   ScrollView,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
@@ -12,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/context/AuthContext";
 import { useGame } from "@/context/GameContext";
+import { useTheme } from "@/context/ThemeContext";
 import { useColors } from "@/hooks/useColors";
 
 interface AchievementDef {
@@ -31,8 +34,18 @@ interface AchievementDef {
 export default function AchievementsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { resolvedScheme } = useTheme();
+  const isDark = resolvedScheme === "dark";
   const isWeb = Platform.OS === "web";
   const { user } = useAuth();
+
+  useEffect(() => {
+    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
+    if (Platform.OS === "android") {
+      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
+      (RNStatusBar as any).setTranslucent?.(true);
+    }
+  }, [isDark]);
   const { leaderboard, daily } = useGame();
 
   const totalGames = leaderboard.length;
@@ -153,6 +166,7 @@ export default function AchievementsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar style={isDark ? "light" : "dark"} animated />
       {/* Top Header */}
       <View style={[styles.header, { paddingTop: isWeb ? 12 : Math.max(insets.top, 6) + 4, borderBottomColor: colors.border }]}>
         <View style={styles.headerTitleRow}>

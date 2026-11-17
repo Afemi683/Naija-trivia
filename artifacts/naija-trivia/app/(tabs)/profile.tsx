@@ -2,13 +2,15 @@ import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import { StatusBar } from "expo-status-bar";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Modal,
   Platform,
   Pressable,
   ScrollView,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Switch,
   Text,
@@ -235,12 +237,22 @@ const netStyles = StyleSheet.create({
 export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { resolvedScheme } = useTheme();
+  const isDark = resolvedScheme === "dark";
   const isWeb = Platform.OS === "web";
   const { user, role, isAdmin, isGuest, isOfflineGuest, logout, updateProfile } = useAuth();
   const { leaderboard, daily, pendingSyncCount } = useGame();
   const { isOnline } = useNetwork();
   const notif = useNotifications();
   const [isSoundMuted, setIsSoundMuted] = useState(soundEffects.getSfxMuted());
+
+  useEffect(() => {
+    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
+    if (Platform.OS === "android") {
+      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
+      (RNStatusBar as any).setTranslucent?.(true);
+    }
+  }, [isDark]);
 
   // Edit Name Modal State
   const [isEditNameModalOpen, setIsEditNameModalOpen] = useState(false);
@@ -299,6 +311,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar style={isDark ? "light" : "dark"} animated />
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
