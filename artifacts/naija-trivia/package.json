@@ -6,7 +6,9 @@
   "scripts": {
     "start": "expo start --offline",
     "dev": "expo start --offline --port 8081",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:apk": "eas build -p android --profile preview",
+    "prebuild:android": "expo prebuild -p android"
   },
   "devDependencies": {
     "@babel/core": "^7.29.13",
@@ -58,6 +60,9 @@
     "@react-native-community/netinfo": "12.0.1",
     "@supabase/supabase-js": "^2.119.0",
     "expo-av": "~16.0.8",
-    "expo-notifications": "~58.1.9"
+    "expo-notifications": "~58.1.9",
+    "expo": "~58.0.25",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
   }
 }
