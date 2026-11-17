@@ -4,11 +4,13 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Modal,
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -21,17 +23,19 @@ import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { CATEGORIES, Category, Difficulty, Question } from "@/data/questions";
 import { useColors } from "@/hooks/useColors";
+import { supabase } from "@/lib/supabase";
 import {
   DifficultyMatrix,
   SyncStatus,
   syncService,
 } from "@/services/SyncService";
 
-type AdminModularTab = "questions" | "categories" | "sync" | "users";
+type AdminModularTab = "overview" | "questions" | "categories" | "sync" | "users";
 
 export default function AdminScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const isWeb = Platform.OS === "web";
   const { user, role, isAdmin, isLoading: authLoading } = useAuth();
   const {
     questions,
@@ -63,8 +67,8 @@ export default function AdminScreen() {
     }
   }, [authLoading, user, role]);
 
-  // Active Modular Tab
-  const [activeTab, setActiveTab] = useState<AdminModularTab>("questions");
+  // Active Tab
+  const [activeTab, setActiveTab] = useState<AdminModularTab>("overview");
 
   // Question Bank State
   const [questionSearch, setQuestionSearch] = useState("");
@@ -93,10 +97,11 @@ export default function AdminScreen() {
   const [bulkSuccessMsg, setBulkSuccessMsg] = useState<string | null>(null);
 
   // Category Edit Modal State
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<CategoryMetadata | null>(null);
   const [catEditLabel, setCatEditLabel] = useState("");
   const [catEditDescription, setCatEditDescription] = useState("");
-  const [catEditColor, setCatEditColor] = useState("");
+  const [catEditColor, setCatEditColor] = useState("#145C3A");
 
   // Difficulty Matrix State
   const [diffMatrix, setDiffMatrix] = useState<DifficultyMatrix>(syncService.getDifficultyMatrix());
@@ -104,23 +109,26 @@ export default function AdminScreen() {
   // Live Sync & Engine State
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [pingLatency, setPingLatency] = useState<number | null>(null);
+  const [isPinging, setIsPinging] = useState(false);
 
   // User Management State
   const [userSearch, setUserSearch] = useState("");
+  const [userRoleFilter, setUserRoleFilter] = useState<"all" | "admin" | "moderator" | "player">("all");
+  const [userStatusFilter, setUserStatusFilter] = useState<"all" | "active" | "suspended">("all");
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [newUserName, setNewUserName] = useState("");
   const [newUserEmail, setNewUserEmail] = useState("");
   const [newUserRole, setNewUserRole] = useState<"admin" | "moderator" | "player">("player");
 
-  // Load sync status when opening sync tab
+  // Load sync status
   useEffect(() => {
-    if (activeTab === "sync") {
-      syncService.getSyncStatus().then(setSyncStatus);
-    }
+    syncService.getSyncStatus().then(setSyncStatus);
   }, [activeTab]);
 
   // Open Question Modal
   const handleOpenAddQuestion = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setEditingQuestion(null);
     setQFormQuestion("");
     setQFormCategory("history");
@@ -132,6 +140,7 @@ export default function AdminScreen() {
   };
 
   const handleOpenEditQuestion = (q: Question) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setEditingQuestion(q);
     setQFormQuestion(q.question);
     setQFormCategory(q.category);
@@ -192,7 +201,6 @@ export default function AdminScreen() {
       return;
     }
 
-    // Ingest valid questions
     for (const q of result.validQuestions) {
       await addQuestion({
         question: q.question,
@@ -206,12 +214,76 @@ export default function AdminScreen() {
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setBulkSuccessMsg(
-      `Successfully imported ${result.validQuestions.length} questions into question bank and queued for local SQLite sync.`
+      `Successfully imported ${result.validQuestions.length} questions into question bank.`
     );
     if (result.errors.length > 0) {
       setBulkResultErrors(result.errors);
     } else {
       setBulkRawText("");
+    }
+  };
+
+  // Open Category Edit Modal
+  const handleOpenEditCategory = (cat: CategoryMetadata) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEditingCategory(cat);
+    setCatEditLabel(cat.label);
+    setCatEditDescription(cat.description);
+    setCatEditColor(cat.color || "#145C3A");
+    setIsCategoryModalOpen(true);
+  };
+
+  const handleSaveCategory = async () => {
+    if (!editingCategory) return;
+    if (!catEditLabel.trim()) {
+      Alert.alert("Missing Label", "Please provide a category title.");
+      return;
+    }
+
+    await updateCategoryMetadata(editingCategory.id, {
+      label: catEditLabel.trim(),
+      description: catEditDescription.trim(),
+      color: catEditColor,
+    });
+    setIsCategoryModalOpen(false);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    Alert.alert("Updated", "Category metadata updated.");
+  };
+
+  // Export Questions to JSON
+  const handleExportQuestions = async () => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      const payload = JSON.stringify(questions, null, 2);
+      await Share.share({
+        title: "Naija Trivia Question Bank Export",
+        message: payload,
+      });
+    } catch (err) {
+      Alert.alert("Export Error", "Could not complete export.");
+    }
+  };
+
+  // Test Supabase Connection & Latency
+  const handleTestConnection = async () => {
+    try {
+      setIsPinging(true);
+      const start = Date.now();
+      const { error } = await supabase.from("app_settings").select("key").limit(1);
+      const elapsed = Date.now() - start;
+      setIsPinging(false);
+      if (error) {
+        setPingLatency(null);
+        Alert.alert("Connection Check", `Supabase reached with error: ${error.message} (${elapsed}ms)`);
+      } else {
+        setPingLatency(elapsed);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        Alert.alert("Connection Healthy", `Supabase response received in ${elapsed}ms.`);
+      }
+    } catch (err: any) {
+      setIsPinging(false);
+      setPingLatency(null);
+      Alert.alert("Connection Error", err?.message || "Failed to reach remote server.");
     }
   };
 
@@ -233,14 +305,48 @@ export default function AdminScreen() {
 
   // Filtered Users
   const filteredUsers = useMemo(() => {
-    if (!userSearch.trim()) return users;
-    const q = userSearch.toLowerCase();
-    return users.filter(
-      (u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
-    );
-  }, [users, userSearch]);
+    return users.filter((u) => {
+      if (userRoleFilter !== "all" && u.role !== userRoleFilter) return false;
+      if (userStatusFilter !== "all" && u.status !== userStatusFilter) return false;
+      if (userSearch.trim()) {
+        const q = userSearch.toLowerCase();
+        return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+      }
+      return true;
+    });
+  }, [users, userSearch, userRoleFilter, userStatusFilter]);
 
-  // If user is not admin or auth is loading, guard is active
+  // Statistics Breakdown for Overview
+  const stats = useMemo(() => {
+    const totalQ = questions.length;
+    const easyQ = questions.filter((q) => q.difficulty === "easy").length;
+    const medQ = questions.filter((q) => q.difficulty === "medium").length;
+    const hardQ = questions.filter((q) => q.difficulty === "hard").length;
+    const activeCats = categories.filter((c) => c.active).length;
+    const adminCount = users.filter((u) => u.role === "admin").length;
+    const modCount = users.filter((u) => u.role === "moderator").length;
+    const playerCount = users.filter((u) => u.role === "player").length;
+
+    const catCounts: Record<Category, number> = {
+      history: questions.filter((q) => q.category === "history").length,
+      geography: questions.filter((q) => q.category === "geography").length,
+      "current-affairs": questions.filter((q) => q.category === "current-affairs").length,
+    };
+
+    return {
+      totalQ,
+      easyQ,
+      medQ,
+      hardQ,
+      activeCats,
+      adminCount,
+      modCount,
+      playerCount,
+      catCounts,
+    };
+  }, [questions, categories, users]);
+
+  // Guard for Non-Admin
   if (authLoading || !user || role !== "admin") {
     return (
       <View style={[styles.gateContainer, { backgroundColor: colors.background }]}>
@@ -252,17 +358,19 @@ export default function AdminScreen() {
     );
   }
 
-  // Admin Dashboard Main View (4 Modular Tabs)
+  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top > 0 ? Math.max(4, insets.top - 10) : 4 }]}>
+    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: topPad }]}>
       {/* Top Header */}
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <View style={styles.headerLeft}>
           <Pressable
             onPress={() => router.back()}
+            hitSlop={8}
             style={[styles.iconButton, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
-            <Feather name="arrow-left" size={20} color={colors.foreground} />
+            <Feather name="arrow-left" size={18} color={colors.foreground} />
           </Pressable>
           <View>
             <View style={styles.badgeRow}>
@@ -280,14 +388,15 @@ export default function AdminScreen() {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             router.back();
           }}
+          hitSlop={8}
           style={[styles.exitBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
         >
-          <Feather name="log-out" size={15} color={colors.foreground} />
+          <Feather name="log-out" size={14} color={colors.foreground} />
           <Text style={[styles.exitBtnText, { color: colors.foreground }]}>Exit</Text>
         </Pressable>
       </View>
 
-      {/* 4 Modular Sub-Screen Tabs */}
+      {/* 5 Modular Tabs */}
       <View style={[styles.tabsScrollWrap, { borderBottomColor: colors.border }]}>
         <ScrollView
           horizontal
@@ -295,10 +404,11 @@ export default function AdminScreen() {
           contentContainerStyle={styles.tabsContainer}
         >
           {[
-            { id: "questions", label: `1. Question Bank (${questions.length})`, icon: "help-circle" },
-            { id: "categories", label: "2. Categories & Matrix", icon: "grid" },
-            { id: "sync", label: "3. Live Sync & Engine", icon: "refresh-cw" },
-            { id: "users", label: `4. User Roles (${users.length})`, icon: "users" },
+            { id: "overview", label: "Overview", icon: "bar-chart-2" },
+            { id: "questions", label: `Questions (${questions.length})`, icon: "help-circle" },
+            { id: "categories", label: `Categories (${categories.length})`, icon: "grid" },
+            { id: "sync", label: "Live Sync", icon: "refresh-cw" },
+            { id: "users", label: `Users (${users.length})`, icon: "users" },
           ].map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -318,7 +428,7 @@ export default function AdminScreen() {
               >
                 <Feather
                   name={tab.icon as any}
-                  size={15}
+                  size={14}
                   color={active ? "#FFFFFF" : colors.mutedForeground}
                 />
                 <Text
@@ -337,10 +447,182 @@ export default function AdminScreen() {
 
       {/* Tab Content */}
       <ScrollView
-        contentContainerStyle={[styles.contentContainer, { paddingBottom: insets.bottom + 40 }]}
+        contentContainerStyle={[styles.contentContainer, { paddingBottom: insets.bottom + 48 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* ===================== TAB 1: QUESTION BANK MANAGER ===================== */}
+        {/* ===================== TAB 1: EXECUTIVE OVERVIEW ===================== */}
+        {activeTab === "overview" && (
+          <View style={styles.sectionWrap}>
+            {/* Executive Welcome Hero Banner */}
+            <LinearGradient
+              colors={["#145C3A", "#0B3828"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.overviewHero}
+            >
+              <View style={styles.overviewHeroTop}>
+                <View style={styles.heroShieldWrap}>
+                  <MaterialCommunityIcons name="shield-crown" size={24} color="#FDE68A" />
+                </View>
+                <View style={styles.heroEnginePill}>
+                  <View style={styles.heroEngineDot} />
+                  <Text style={styles.heroEngineText}>Engine v{syncStatus?.localVersion ?? 1}.0 Online</Text>
+                </View>
+              </View>
+
+              <Text style={styles.heroTitle}>Naija Trivia Administration</Text>
+              <Text style={styles.heroSubtitle}>
+                Live curriculum analytics, real-time Supabase dataset synchronization, and role permissions.
+              </Text>
+
+              {/* Quick Action Buttons */}
+              <View style={styles.heroActionsRow}>
+                <Pressable
+                  onPress={handleOpenAddQuestion}
+                  style={styles.heroActionBtn}
+                >
+                  <Feather name="plus-circle" size={14} color="#FFFFFF" />
+                  <Text style={styles.heroActionBtnText}>Add Question</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setIsBulkModalOpen(true)}
+                  style={[styles.heroActionBtn, { backgroundColor: "rgba(255,255,255,0.18)" }]}
+                >
+                  <Feather name="upload-cloud" size={14} color="#FFFFFF" />
+                  <Text style={styles.heroActionBtnText}>Import JSON</Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleExportQuestions}
+                  style={[styles.heroActionBtn, { backgroundColor: "rgba(255,255,255,0.18)" }]}
+                >
+                  <Feather name="download" size={14} color="#FFFFFF" />
+                  <Text style={styles.heroActionBtnText}>Export</Text>
+                </Pressable>
+              </View>
+            </LinearGradient>
+
+            {/* 4-KPI Grid Strip */}
+            <View style={styles.kpiGrid}>
+              {/* Card 1: Question Bank */}
+              <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={[styles.kpiIconWrap, { backgroundColor: "#145C3A18" }]}>
+                  <Feather name="help-circle" size={18} color="#145C3A" />
+                </View>
+                <Text style={[styles.kpiNumber, { color: colors.foreground }]}>{stats.totalQ}</Text>
+                <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Total Questions</Text>
+                <View style={styles.kpiSubRow}>
+                  <Text style={{ fontSize: 10, color: "#10B981" }}>{stats.easyQ}E</Text>
+                  <Text style={{ fontSize: 10, color: colors.mutedForeground }}>·</Text>
+                  <Text style={{ fontSize: 10, color: "#F59E0B" }}>{stats.medQ}M</Text>
+                  <Text style={{ fontSize: 10, color: colors.mutedForeground }}>·</Text>
+                  <Text style={{ fontSize: 10, color: "#EF4444" }}>{stats.hardQ}H</Text>
+                </View>
+              </View>
+
+              {/* Card 2: Active Categories */}
+              <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={[styles.kpiIconWrap, { backgroundColor: "#3B82F618" }]}>
+                  <Feather name="grid" size={18} color="#3B82F6" />
+                </View>
+                <Text style={[styles.kpiNumber, { color: colors.foreground }]}>{stats.activeCats}</Text>
+                <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Active Topics</Text>
+                <Text style={[styles.kpiFooterText, { color: colors.primary }]}>
+                  {categories.length} Curricula
+                </Text>
+              </View>
+
+              {/* Card 3: Scholars & Admins */}
+              <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={[styles.kpiIconWrap, { backgroundColor: "#8B5CF618" }]}>
+                  <Feather name="users" size={18} color="#8B5CF6" />
+                </View>
+                <Text style={[styles.kpiNumber, { color: colors.foreground }]}>{users.length}</Text>
+                <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Accounts</Text>
+                <Text style={[styles.kpiFooterText, { color: "#8B5CF6" }]}>
+                  {stats.adminCount} Admins · {stats.playerCount} Players
+                </Text>
+              </View>
+
+              {/* Card 4: Engine Status */}
+              <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={[styles.kpiIconWrap, { backgroundColor: "#10B98118" }]}>
+                  <Feather name="activity" size={18} color="#10B981" />
+                </View>
+                <Text style={[styles.kpiNumber, { color: "#10B981" }]}>
+                  {pingLatency ? `${pingLatency}ms` : "Active"}
+                </Text>
+                <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Cloud Engine</Text>
+                <Pressable onPress={handleTestConnection} hitSlop={6}>
+                  <Text style={[styles.kpiFooterLink, { color: colors.primary }]}>
+                    {isPinging ? "Testing..." : "Ping Remote"}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+
+            {/* Curriculum Distribution */}
+            <View style={[styles.cardContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={[styles.cardTitle, { color: colors.foreground }]}>Curriculum Distribution</Text>
+                <Text style={[styles.cardSubtitle, { color: colors.mutedForeground }]}>
+                  Question bank balance
+                </Text>
+              </View>
+
+              {categories.map((c) => {
+                const count = stats.catCounts[c.id] ?? 0;
+                const pct = stats.totalQ > 0 ? Math.round((count / stats.totalQ) * 100) : 0;
+                return (
+                  <View key={c.id} style={styles.distRow}>
+                    <View style={styles.distLabelRow}>
+                      <View style={[styles.distColorDot, { backgroundColor: c.color }]} />
+                      <Text style={[styles.distName, { color: colors.foreground }]}>{c.label}</Text>
+                      <Text style={[styles.distCount, { color: colors.mutedForeground }]}>
+                        {count} questions ({pct}%)
+                      </Text>
+                    </View>
+                    <View style={[styles.distTrack, { backgroundColor: colors.muted }]}>
+                      <View style={[styles.distFill, { width: `${pct}%`, backgroundColor: c.color }]} />
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+
+            {/* System Diagnostics & Feature Flags */}
+            <View style={[styles.cardContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={[styles.cardTitle, { color: colors.foreground }]}>System Environment</Text>
+                <View style={[styles.statusTag, { backgroundColor: "#10B98120" }]}>
+                  <Text style={[styles.statusTagText, { color: "#10B981" }]}>SUPABASE READY</Text>
+                </View>
+              </View>
+
+              <View style={styles.diagnosticRow}>
+                <Text style={[styles.diagLabel, { color: colors.mutedForeground }]}>SQLite Local Dataset:</Text>
+                <Text style={[styles.diagValue, { color: colors.foreground }]}>v{syncStatus?.localVersion ?? 1}.0</Text>
+              </View>
+              <View style={styles.diagnosticRow}>
+                <Text style={[styles.diagLabel, { color: colors.mutedForeground }]}>Supabase Dataset Version:</Text>
+                <Text style={[styles.diagValue, { color: colors.foreground }]}>v{syncStatus?.remoteVersion ?? 1}.0</Text>
+              </View>
+              <View style={styles.diagnosticRow}>
+                <Text style={[styles.diagLabel, { color: colors.mutedForeground }]}>Maintenance Mode:</Text>
+                <Text style={[styles.diagValue, { color: syncStatus?.maintenanceMode ? "#EF4444" : "#10B981" }]}>
+                  {syncStatus?.maintenanceMode ? "ACTIVE (PAUSED)" : "DISABLED (NORMAL)"}
+                </Text>
+              </View>
+              <View style={styles.diagnosticRow}>
+                <Text style={[styles.diagLabel, { color: colors.mutedForeground }]}>Daily Quest System:</Text>
+                <Text style={[styles.diagValue, { color: syncStatus?.dailyQuestActive !== false ? "#10B981" : "#EF4444" }]}>
+                  {syncStatus?.dailyQuestActive !== false ? "ENABLED" : "DISABLED"}
+                </Text>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* ===================== TAB 2: QUESTION BANK MANAGER ===================== */}
         {activeTab === "questions" && (
           <View style={styles.sectionWrap}>
             {/* Action Bar */}
@@ -349,13 +631,13 @@ export default function AdminScreen() {
                 <Feather name="search" size={16} color={colors.mutedForeground} />
                 <TextInput
                   style={[styles.searchInput, { color: colors.foreground }]}
-                  placeholder="Search questions or keywords..."
+                  placeholder="Search questions, keywords..."
                   placeholderTextColor={colors.mutedForeground}
                   value={questionSearch}
                   onChangeText={setQuestionSearch}
                 />
                 {questionSearch.length > 0 && (
-                  <Pressable onPress={() => setQuestionSearch("")}>
+                  <Pressable onPress={() => setQuestionSearch("")} hitSlop={8}>
                     <Feather name="x" size={16} color={colors.mutedForeground} />
                   </Pressable>
                 )}
@@ -365,7 +647,7 @@ export default function AdminScreen() {
                 onPress={() => setIsBulkModalOpen(true)}
                 style={[styles.bulkBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
               >
-                <Feather name="upload-cloud" size={16} color={colors.primary} />
+                <Feather name="upload-cloud" size={15} color={colors.primary} />
                 <Text style={[styles.bulkBtnText, { color: colors.primary }]}>Import</Text>
               </Pressable>
 
@@ -446,127 +728,171 @@ export default function AdminScreen() {
               })}
             </View>
 
+            {/* Summary Counter Bar */}
+            <View style={styles.resultsSummaryRow}>
+              <Text style={[styles.resultsSummaryText, { color: colors.mutedForeground }]}>
+                Showing <Text style={{ color: colors.foreground, fontFamily: "Inter_700Bold" }}>{filteredQuestions.length}</Text> of {questions.length} questions
+              </Text>
+              {(selectedCatFilter !== "all" || selectedDiffFilter !== "all" || questionSearch.length > 0) && (
+                <Pressable
+                  onPress={() => {
+                    setSelectedCatFilter("all");
+                    setSelectedDiffFilter("all");
+                    setQuestionSearch("");
+                  }}
+                  hitSlop={6}
+                >
+                  <Text style={[styles.resetFilterText, { color: colors.primary }]}>Reset Filters</Text>
+                </Pressable>
+              )}
+            </View>
+
             {/* Questions List */}
             <View style={styles.questionList}>
-              {filteredQuestions.map((q, idx) => {
-                const catMeta = categories.find((c) => c.id === q.category);
-                return (
-                  <View
-                    key={q.id}
-                    style={[styles.questionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-                  >
-                    <View style={styles.qCardHeader}>
-                      <View style={styles.qTags}>
-                        <View style={[styles.catTag, { backgroundColor: (catMeta?.color ?? "#145C3A") + "20" }]}>
-                          <Text style={[styles.catTagText, { color: catMeta?.color ?? colors.primary }]}>
-                            {catMeta?.label ?? q.category}
-                          </Text>
-                        </View>
-                        <View
-                          style={[
-                            styles.diffTag,
-                            {
-                              backgroundColor:
-                                q.difficulty === "easy"
-                                  ? "#10B98120"
-                                  : q.difficulty === "hard"
-                                  ? "#EF444420"
-                                  : "#F59E0B20",
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.diffTagText,
-                              {
-                                color:
-                                  q.difficulty === "easy"
-                                    ? "#10B981"
-                                    : q.difficulty === "hard"
-                                    ? "#EF4444"
-                                    : "#F59E0B",
-                              },
-                            ]}
-                          >
-                            {q.difficulty.toUpperCase()}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View style={styles.qActions}>
-                        <Pressable
-                          onPress={() => handleOpenEditQuestion(q)}
-                          style={[styles.actionMiniBtn, { backgroundColor: colors.primaryLight }]}
-                        >
-                          <Feather name="edit-2" size={13} color={colors.primary} />
-                        </Pressable>
-                        <Pressable
-                          onPress={() => {
-                            Alert.alert("Delete Question", "Remove this question permanently?", [
-                              { text: "Cancel", style: "cancel" },
-                              { text: "Delete", style: "destructive", onPress: () => deleteQuestion(q.id) },
-                            ]);
-                          }}
-                          style={[styles.actionMiniBtn, { backgroundColor: "#EF444418" }]}
-                        >
-                          <Feather name="trash-2" size={13} color="#EF4444" />
-                        </Pressable>
-                      </View>
-                    </View>
-
-                    <Text style={[styles.qText, { color: colors.foreground }]}>
-                      {idx + 1}. {q.question}
-                    </Text>
-
-                    <View style={styles.qOptionsGrid}>
-                      {q.options.map((opt, optIdx) => {
-                        const isCorrect = optIdx === q.correctIndex;
-                        return (
-                          <View
-                            key={optIdx}
-                            style={[
-                              styles.qOptionPill,
-                              {
-                                backgroundColor: isCorrect ? "#145C3A18" : colors.background,
-                                borderColor: isCorrect ? "#145C3A" : colors.border,
-                              },
-                            ]}
-                          >
-                            <Text style={[styles.qOptionLabel, { color: isCorrect ? "#145C3A" : colors.mutedForeground }]}>
-                              {["A", "B", "C", "D"][optIdx]}.
+              {filteredQuestions.length === 0 ? (
+                <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Feather name="search" size={32} color={colors.mutedForeground} />
+                  <Text style={[styles.emptyBoxTitle, { color: colors.foreground }]}>No Questions Found</Text>
+                  <Text style={[styles.emptyBoxSub, { color: colors.mutedForeground }]}>
+                    No trivia items match your current filter or search criteria.
+                  </Text>
+                </View>
+              ) : (
+                filteredQuestions.map((q, idx) => {
+                  const catMeta = categories.find((c) => c.id === q.category);
+                  return (
+                    <View
+                      key={q.id}
+                      style={[styles.questionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                    >
+                      <View style={styles.qCardHeader}>
+                        <View style={styles.qTags}>
+                          <View style={[styles.catTag, { backgroundColor: (catMeta?.color ?? "#145C3A") + "20" }]}>
+                            <Text style={[styles.catTagText, { color: catMeta?.color ?? colors.primary }]}>
+                              {catMeta?.label ?? q.category}
                             </Text>
+                          </View>
+                          <View
+                            style={[
+                              styles.diffTag,
+                              {
+                                backgroundColor:
+                                  q.difficulty === "easy"
+                                    ? "#10B98120"
+                                    : q.difficulty === "hard"
+                                    ? "#EF444420"
+                                    : "#F59E0B20",
+                              },
+                            ]}
+                          >
                             <Text
-                              numberOfLines={1}
                               style={[
-                                styles.qOptionText,
-                                { color: isCorrect ? "#145C3A" : colors.foreground, fontWeight: isCorrect ? "700" : "400" },
+                                styles.diffTagText,
+                                {
+                                  color:
+                                    q.difficulty === "easy"
+                                      ? "#10B981"
+                                      : q.difficulty === "hard"
+                                      ? "#EF4444"
+                                      : "#F59E0B",
+                                },
                               ]}
                             >
-                              {opt}
+                              {q.difficulty.toUpperCase()}
                             </Text>
-                            {isCorrect && (
-                              <Feather name="check" size={13} color="#145C3A" style={{ marginLeft: "auto" }} />
-                            )}
                           </View>
-                        );
-                      })}
+                        </View>
+
+                        <View style={styles.qActions}>
+                          <Pressable
+                            onPress={() => handleOpenEditQuestion(q)}
+                            hitSlop={6}
+                            style={[styles.actionMiniBtn, { backgroundColor: colors.primaryLight }]}
+                          >
+                            <Feather name="edit-2" size={13} color={colors.primary} />
+                          </Pressable>
+                          <Pressable
+                            onPress={() => {
+                              Alert.alert("Delete Question", "Remove this question permanently?", [
+                                { text: "Cancel", style: "cancel" },
+                                { text: "Delete", style: "destructive", onPress: () => deleteQuestion(q.id) },
+                              ]);
+                            }}
+                            hitSlop={6}
+                            style={[styles.actionMiniBtn, { backgroundColor: "#EF444418" }]}
+                          >
+                            <Feather name="trash-2" size={13} color="#EF4444" />
+                          </Pressable>
+                        </View>
+                      </View>
+
+                      <Text style={[styles.qText, { color: colors.foreground }]}>
+                        {idx + 1}. {q.question}
+                      </Text>
+
+                      <View style={styles.qOptionsGrid}>
+                        {q.options.map((opt, optIdx) => {
+                          const isCorrect = optIdx === q.correctIndex;
+                          return (
+                            <View
+                              key={optIdx}
+                              style={[
+                                styles.qOptionPill,
+                                {
+                                  backgroundColor: isCorrect ? "#145C3A18" : colors.background,
+                                  borderColor: isCorrect ? "#145C3A" : colors.border,
+                                },
+                              ]}
+                            >
+                              <Text style={[styles.qOptionLabel, { color: isCorrect ? "#145C3A" : colors.mutedForeground }]}>
+                                {["A", "B", "C", "D"][optIdx]}.
+                              </Text>
+                              <Text
+                                numberOfLines={1}
+                                style={[
+                                  styles.qOptionText,
+                                  { color: isCorrect ? "#145C3A" : colors.foreground, fontWeight: isCorrect ? "700" : "400" },
+                                ]}
+                              >
+                                {opt}
+                              </Text>
+                              {isCorrect && (
+                                <Feather name="check" size={13} color="#145C3A" style={{ marginLeft: "auto" }} />
+                              )}
+                            </View>
+                          );
+                        })}
+                      </View>
+
+                      {q.explanation && (
+                        <View style={[styles.qExplanationBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                          <Feather name="info" size={12} color={colors.primary} style={{ marginTop: 2 }} />
+                          <Text style={[styles.qExplanationText, { color: colors.mutedForeground }]}>
+                            {q.explanation}
+                          </Text>
+                        </View>
+                      )}
                     </View>
-                  </View>
-                );
-              })}
+                  );
+                })
+              )}
             </View>
           </View>
         )}
 
-        {/* ===================== TAB 2: CATEGORY & DIFFICULTY MATRIX ===================== */}
+        {/* ===================== TAB 3: CATEGORY & DIFFICULTY MATRIX ===================== */}
         {activeTab === "categories" && (
           <View style={styles.sectionWrap}>
-            <Text style={[styles.sectionHeading, { color: colors.foreground }]}>
-              Active Trivia Categories
-            </Text>
-            <Text style={[styles.sectionSubheading, { color: colors.mutedForeground }]}>
-              Toggle active topics and configure metadata for client display.
-            </Text>
+            <View style={styles.sectionHeaderRow}>
+              <View>
+                <Text style={[styles.sectionHeading, { color: colors.foreground }]}>
+                  Curriculum Topics
+                </Text>
+                <Text style={[styles.sectionSubheading, { color: colors.mutedForeground }]}>
+                  Configure active topics, colors, and student metadata.
+                </Text>
+              </View>
+            </View>
 
             <View style={styles.catGrid}>
               {categories.map((c) => {
@@ -599,9 +925,18 @@ export default function AdminScreen() {
                         <Text style={[styles.catDesc, { color: colors.mutedForeground }]}>
                           {c.description}
                         </Text>
-                        <Text style={[styles.catCountInline, { color: colors.primary }]}>
-                          {count} Questions available
-                        </Text>
+                        <View style={styles.catFooterRow}>
+                          <Text style={[styles.catCountInline, { color: colors.primary }]}>
+                            {count} Questions available
+                          </Text>
+                          <Pressable
+                            onPress={() => handleOpenEditCategory(c)}
+                            style={[styles.editCatBtn, { backgroundColor: colors.primaryLight }]}
+                          >
+                            <Feather name="settings" size={12} color={colors.primary} />
+                            <Text style={[styles.editCatBtnText, { color: colors.primary }]}>Edit</Text>
+                          </Pressable>
+                        </View>
                       </View>
                     </View>
                   </View>
@@ -610,8 +945,8 @@ export default function AdminScreen() {
             </View>
 
             {/* Difficulty Matrix Card */}
-            <Text style={[styles.sectionHeading, { color: colors.foreground, marginTop: 16 }]}>
-              Difficulty Matrix: Time Limits & Point Multipliers
+            <Text style={[styles.sectionHeading, { color: colors.foreground, marginTop: 20 }]}>
+              Difficulty Matrix: Time Limits & Multipliers
             </Text>
             <View style={[styles.matrixCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               {(["easy", "medium", "hard"] as const).map((diff) => {
@@ -658,7 +993,7 @@ export default function AdminScreen() {
                     <View style={styles.matrixControlGroup}>
                       <Text style={[styles.matrixControlLabel, { color: colors.mutedForeground }]}>Multiplier</Text>
                       <View style={styles.matrixPills}>
-                        {[1.0, 1.5, 2.0].map((m) => (
+                        {[1.0, 1.5, 2.0, 2.5].map((m) => (
                           <Pressable
                             key={m}
                             onPress={async () => {
@@ -689,11 +1024,11 @@ export default function AdminScreen() {
           </View>
         )}
 
-        {/* ===================== TAB 3: LIVE SYNC & QUIZ ENGINE ===================== */}
+        {/* ===================== TAB 4: LIVE SYNC & ENGINE VERSIONING ===================== */}
         {activeTab === "sync" && (
           <View style={styles.sectionWrap}>
             <Text style={[styles.sectionHeading, { color: colors.foreground }]}>
-              Live Sync & Engine Versioning
+              Live Cloud Synchronization
             </Text>
             <Text style={[styles.sectionSubheading, { color: colors.mutedForeground }]}>
               Monitor remote Supabase vs. local SQLite dataset versions and trigger client synchronization.
@@ -723,35 +1058,48 @@ export default function AdminScreen() {
 
               <View style={[styles.divider, { backgroundColor: colors.border, marginVertical: 14 }]} />
 
-              <Pressable
-                onPress={async () => {
-                  setIsSyncing(true);
-                  const nextVer = await syncService.forceDatasetVersionBump();
-                  const updated = await syncService.getSyncStatus();
-                  setSyncStatus(updated);
-                  setIsSyncing(false);
-                  Alert.alert(
-                    "Dataset Version Bumped",
-                    `Supabase dataset bumped to v${nextVer}.0. All client apps will invalidate local SQLite question cache and pull fresh data on next startup.`
-                  );
-                }}
-                disabled={isSyncing}
-                style={[styles.syncActionBtn, { backgroundColor: colors.primary }]}
-              >
-                <Feather name="refresh-cw" size={16} color="#FFFFFF" />
-                <Text style={styles.syncActionText}>
-                  {isSyncing ? "Bumping Dataset..." : "Force Dataset Version Bump"}
-                </Text>
-              </Pressable>
+              <View style={styles.syncActionsGrid}>
+                <Pressable
+                  onPress={async () => {
+                    setIsSyncing(true);
+                    const nextVer = await syncService.forceDatasetVersionBump();
+                    const updated = await syncService.getSyncStatus();
+                    setSyncStatus(updated);
+                    setIsSyncing(false);
+                    Alert.alert(
+                      "Dataset Version Bumped",
+                      `Supabase dataset bumped to v${nextVer}.0. All client apps will invalidate local SQLite question cache and pull fresh data on next startup.`
+                    );
+                  }}
+                  disabled={isSyncing}
+                  style={[styles.syncActionBtn, { backgroundColor: colors.primary }]}
+                >
+                  <Feather name="refresh-cw" size={15} color="#FFFFFF" />
+                  <Text style={styles.syncActionText}>
+                    {isSyncing ? "Bumping Dataset..." : "Force Dataset Version Bump"}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={handleTestConnection}
+                  disabled={isPinging}
+                  style={[styles.syncActionBtnSecondary, { backgroundColor: colors.background, borderColor: colors.border }]}
+                >
+                  <Feather name="activity" size={15} color={colors.primary} />
+                  <Text style={[styles.syncActionSecondaryText, { color: colors.primary }]}>
+                    {isPinging ? "Testing Ping..." : pingLatency ? `Ping: ${pingLatency}ms` : "Test Supabase Ping"}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
 
             {/* Feature Flags */}
-            <Text style={[styles.sectionHeading, { color: colors.foreground, marginTop: 12 }]}>
+            <Text style={[styles.sectionHeading, { color: colors.foreground, marginTop: 16 }]}>
               Global Feature Flags
             </Text>
             <View style={[styles.featureFlagsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.flagRow}>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, paddingRight: 12 }}>
                   <Text style={[styles.flagTitle, { color: colors.foreground }]}>Maintenance Mode</Text>
                   <Text style={[styles.flagDesc, { color: colors.mutedForeground }]}>
                     Temporarily pause public game matching while performing administrative updates.
@@ -781,7 +1129,7 @@ export default function AdminScreen() {
               <View style={[styles.divider, { backgroundColor: colors.border, marginVertical: 12 }]} />
 
               <View style={styles.flagRow}>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, paddingRight: 12 }}>
                   <Text style={[styles.flagTitle, { color: colors.foreground }]}>Daily Quest Active</Text>
                   <Text style={[styles.flagDesc, { color: colors.mutedForeground }]}>
                     Enable or disable the daily challenge quest streak system.
@@ -808,10 +1156,47 @@ export default function AdminScreen() {
                 </Pressable>
               </View>
             </View>
+
+            {/* Danger Zone: Database Seed Reset */}
+            <Text style={[styles.sectionHeading, { color: "#EF4444", marginTop: 16 }]}>
+              Danger Zone
+            </Text>
+            <View style={[styles.dangerCard, { backgroundColor: colors.card, borderColor: "#EF444450" }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.dangerTitle, { color: colors.foreground }]}>Reset Question Bank to Seed</Text>
+                <Text style={[styles.dangerDesc, { color: colors.mutedForeground }]}>
+                  Replaces custom questions with original Nigerian trivia seed database.
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  Alert.alert(
+                    "Confirm Question Bank Reset",
+                    "This will restore original Nigerian trivia questions and overwrite edits. Continue?",
+                    [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Reset to Default",
+                        style: "destructive",
+                        onPress: async () => {
+                          await resetQuestionsToDefault();
+                          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                          Alert.alert("Reset Completed", "Question bank restored to default.");
+                        },
+                      },
+                    ]
+                  );
+                }}
+                style={styles.dangerBtn}
+              >
+                <Feather name="alert-triangle" size={14} color="#FFFFFF" />
+                <Text style={styles.dangerBtnText}>Reset</Text>
+              </Pressable>
+            </View>
           </View>
         )}
 
-        {/* ===================== TAB 4: USER ROLE MANAGEMENT ===================== */}
+        {/* ===================== TAB 5: USER ROLE MANAGEMENT ===================== */}
         {activeTab === "users" && (
           <View style={styles.sectionWrap}>
             <View style={styles.userTopBar}>
@@ -832,135 +1217,206 @@ export default function AdminScreen() {
                 onPress={() => setIsUserModalOpen(true)}
                 style={[styles.addBtn, { backgroundColor: colors.primary }]}
               >
-                <Feather name="user-plus" size={16} color="#FFFFFF" />
+                <Feather name="user-plus" size={15} color="#FFFFFF" />
                 <Text style={styles.addBtnText}>Add User</Text>
               </Pressable>
             </View>
 
-            <View style={styles.userList}>
-              {filteredUsers.map((u) => {
-                const isAdminRole = u.role === "admin";
-                const isModRole = u.role === "moderator";
-                const isSuspended = u.status === "suspended";
-
+            {/* Role Filter Pills */}
+            <View style={styles.userFilterRow}>
+              {(["all", "admin", "moderator", "player"] as const).map((r) => {
+                const active = userRoleFilter === r;
                 return (
-                  <View
-                    key={u.id}
+                  <Pressable
+                    key={r}
+                    onPress={() => setUserRoleFilter(r)}
                     style={[
-                      styles.userCard,
+                      styles.userFilterPill,
                       {
-                        backgroundColor: colors.card,
-                        borderColor: isSuspended ? "#EF444460" : colors.border,
+                        backgroundColor: active ? colors.primary : colors.card,
+                        borderColor: active ? colors.primary : colors.border,
                       },
                     ]}
                   >
-                    <View style={styles.userCardTop}>
-                      <View
-                        style={[
-                          styles.userAvatar,
-                          {
-                            backgroundColor: isAdminRole
-                              ? "#145C3A"
-                              : isModRole
-                              ? "#3B82F6"
-                              : colors.primaryLight,
-                          },
-                        ]}
-                      >
-                        <Text style={styles.userAvatarText}>
-                          {u.name.slice(0, 2).toUpperCase()}
-                        </Text>
-                      </View>
+                    <Text
+                      style={[
+                        styles.userFilterPillText,
+                        { color: active ? "#FFF" : colors.mutedForeground, textTransform: "capitalize" },
+                      ]}
+                    >
+                      {r}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
 
-                      <View style={{ flex: 1, marginLeft: 12 }}>
-                        <View style={styles.userNameRow}>
-                          <Text style={[styles.userName, { color: colors.foreground }]}>{u.name}</Text>
-                          <View
+            <View style={styles.userList}>
+              {filteredUsers.length === 0 ? (
+                <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Feather name="users" size={32} color={colors.mutedForeground} />
+                  <Text style={[styles.emptyBoxTitle, { color: colors.foreground }]}>No Users Found</Text>
+                  <Text style={[styles.emptyBoxSub, { color: colors.mutedForeground }]}>
+                    No scholar accounts match your filter criteria.
+                  </Text>
+                </View>
+              ) : (
+                filteredUsers.map((u) => {
+                  const isAdminRole = u.role === "admin";
+                  const isModRole = u.role === "moderator";
+                  const isSuspended = u.status === "suspended";
+
+                  return (
+                    <View
+                      key={u.id}
+                      style={[
+                        styles.userCard,
+                        {
+                          backgroundColor: colors.card,
+                          borderColor: isSuspended ? "#EF444460" : colors.border,
+                        },
+                      ]}
+                    >
+                      <View style={styles.userCardTop}>
+                        <View
+                          style={[
+                            styles.userAvatar,
+                            {
+                              backgroundColor: isAdminRole
+                                ? "#145C3A"
+                                : isModRole
+                                ? "#3B82F6"
+                                : colors.primaryLight,
+                            },
+                          ]}
+                        >
+                          <Text
                             style={[
-                              styles.roleBadge,
-                              {
-                                backgroundColor: isAdminRole
-                                  ? "#145C3A20"
-                                  : isModRole
-                                  ? "#3B82F620"
-                                  : colors.border,
-                              },
+                              styles.userAvatarText,
+                              { color: isAdminRole || isModRole ? "#FFFFFF" : colors.primary },
                             ]}
                           >
-                            <Text
+                            {u.name.slice(0, 2).toUpperCase()}
+                          </Text>
+                        </View>
+
+                        <View style={{ flex: 1, marginLeft: 12 }}>
+                          <View style={styles.userNameRow}>
+                            <Text style={[styles.userName, { color: colors.foreground }]}>{u.name}</Text>
+                            <View
                               style={[
-                                styles.roleBadgeText,
+                                styles.roleBadge,
                                 {
-                                  color: isAdminRole
-                                    ? "#145C3A"
+                                  backgroundColor: isAdminRole
+                                    ? "#145C3A20"
                                     : isModRole
-                                    ? "#3B82F6"
-                                    : colors.mutedForeground,
+                                    ? "#3B82F620"
+                                    : colors.border,
                                 },
                               ]}
                             >
-                              {u.role.toUpperCase()}
-                            </Text>
+                              <Text
+                                style={[
+                                  styles.roleBadgeText,
+                                  {
+                                    color: isAdminRole
+                                      ? "#145C3A"
+                                      : isModRole
+                                      ? "#3B82F6"
+                                      : colors.mutedForeground,
+                                  },
+                                ]}
+                              >
+                                {u.role.toUpperCase()}
+                              </Text>
+                            </View>
                           </View>
+                          <Text style={[styles.userEmail, { color: colors.mutedForeground }]}>{u.email}</Text>
                         </View>
-                        <Text style={[styles.userEmail, { color: colors.mutedForeground }]}>{u.email}</Text>
-                      </View>
-                    </View>
 
-                    {/* Role Promotion / Demotion Controls */}
-                    <View style={styles.userActionsRow}>
-                      {(["player", "moderator", "admin"] as const).map((r) => {
-                        const isCurrent = u.role === r;
-                        return (
-                          <Pressable
-                            key={r}
-                            onPress={() => {
-                              updateUserRole(u.id, r);
-                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                            }}
-                            style={[
-                              styles.rolePillBtn,
-                              {
-                                backgroundColor: isCurrent ? colors.primary : colors.background,
-                                borderColor: isCurrent ? colors.primary : colors.border,
-                              },
-                            ]}
-                          >
-                            <Text
+                        {/* Delete User Button */}
+                        <Pressable
+                          onPress={() => {
+                            Alert.alert("Delete User", `Permanently delete ${u.name}?`, [
+                              { text: "Cancel", style: "cancel" },
+                              { text: "Delete", style: "destructive", onPress: () => deleteUserRecord(u.id) },
+                            ]);
+                          }}
+                          hitSlop={8}
+                          style={[styles.actionMiniBtn, { backgroundColor: "#EF444418" }]}
+                        >
+                          <Feather name="trash-2" size={13} color="#EF4444" />
+                        </Pressable>
+                      </View>
+
+                      {/* Performance Mini Stats */}
+                      <View style={[styles.userStatsRow, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                        <Text style={[styles.userStatItem, { color: colors.mutedForeground }]}>
+                          🎮 {u.quizzesPlayed} Games
+                        </Text>
+                        <Text style={[styles.userStatItem, { color: colors.mutedForeground }]}>
+                          🎯 {u.accuracy}% Acc
+                        </Text>
+                        <Text style={[styles.userStatItem, { color: colors.mutedForeground }]}>
+                          🔥 {u.streak}d Streak
+                        </Text>
+                      </View>
+
+                      {/* Role Promotion / Demotion Controls */}
+                      <View style={styles.userActionsRow}>
+                        {(["player", "moderator", "admin"] as const).map((r) => {
+                          const isCurrent = u.role === r;
+                          return (
+                            <Pressable
+                              key={r}
+                              onPress={() => {
+                                updateUserRole(u.id, r);
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                              }}
                               style={[
-                                styles.rolePillText,
-                                { color: isCurrent ? "#FFFFFF" : colors.mutedForeground, textTransform: "capitalize" },
+                                styles.rolePillBtn,
+                                {
+                                  backgroundColor: isCurrent ? colors.primary : colors.background,
+                                  borderColor: isCurrent ? colors.primary : colors.border,
+                                },
                               ]}
                             >
-                              {r}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
+                              <Text
+                                style={[
+                                  styles.rolePillText,
+                                  { color: isCurrent ? "#FFFFFF" : colors.mutedForeground, textTransform: "capitalize" },
+                                ]}
+                              >
+                                {r}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
 
-                      <Pressable
-                        onPress={() => toggleUserStatus(u.id)}
-                        style={[
-                          styles.statusToggleBtn,
-                          {
-                            backgroundColor: isSuspended ? "#10B98115" : "#EF444415",
-                            borderColor: isSuspended ? "#10B98140" : "#EF444440",
-                          },
-                        ]}
-                      >
-                        <Feather
-                          name={isSuspended ? "check-circle" : "slash"}
-                          size={13}
-                          color={isSuspended ? "#10B981" : "#EF4444"}
-                        />
-                        <Text style={[styles.statusToggleText, { color: isSuspended ? "#10B981" : "#EF4444" }]}>
-                          {isSuspended ? "Unsuspend" : "Suspend"}
-                        </Text>
-                      </Pressable>
+                        <Pressable
+                          onPress={() => toggleUserStatus(u.id)}
+                          style={[
+                            styles.statusToggleBtn,
+                            {
+                              backgroundColor: isSuspended ? "#10B98115" : "#EF444415",
+                              borderColor: isSuspended ? "#10B98140" : "#EF444440",
+                            },
+                          ]}
+                        >
+                          <Feather
+                            name={isSuspended ? "check-circle" : "slash"}
+                            size={12}
+                            color={isSuspended ? "#10B981" : "#EF4444"}
+                          />
+                          <Text style={[styles.statusToggleText, { color: isSuspended ? "#10B981" : "#EF4444" }]}>
+                            {isSuspended ? "Unsuspend" : "Suspend"}
+                          </Text>
+                        </Pressable>
+                      </View>
                     </View>
-                  </View>
-                );
-              })}
+                  );
+                })
+              )}
             </View>
           </View>
         )}
@@ -971,10 +1427,10 @@ export default function AdminScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.modalHeader}>
-              <View>
-                <Text style={[styles.modalTitle, { color: colors.foreground }]}>Bulk JSON/CSV Question Import</Text>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={[styles.modalTitle, { color: colors.foreground }]}>Bulk Question Import</Text>
                 <Text style={[styles.modalSub, { color: colors.mutedForeground }]}>
-                  Validates schema before writing to Supabase and queuing SQLite sync.
+                  Validates JSON format before saving into question bank.
                 </Text>
               </View>
               <Pressable onPress={() => setIsBulkModalOpen(false)}>
@@ -983,7 +1439,7 @@ export default function AdminScreen() {
             </View>
 
             <ScrollView style={styles.modalScroll}>
-              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>PASTE JSON ARRAY OR CSV DATA</Text>
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>PASTE JSON ARRAY</Text>
               <TextInput
                 style={[
                   styles.textArea,
@@ -1052,7 +1508,7 @@ export default function AdminScreen() {
               />
 
               <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>CATEGORY</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.modalPillScroll}>
+              <View style={styles.catChoiceRow}>
                 {categories.map((c) => {
                   const active = qFormCategory === c.id;
                   return (
@@ -1060,23 +1516,28 @@ export default function AdminScreen() {
                       key={c.id}
                       onPress={() => setQFormCategory(c.id)}
                       style={[
-                        styles.catChoicePill,
+                        styles.catChoiceBtn,
                         {
-                          backgroundColor: active ? colors.primary : colors.background,
+                          backgroundColor: active ? colors.primaryLight : colors.background,
                           borderColor: active ? colors.primary : colors.border,
                         },
                       ]}
                     >
-                      <Text style={[styles.catChoiceText, { color: active ? "#FFF" : colors.mutedForeground }]}>
+                      <Text
+                        style={[
+                          styles.catChoiceText,
+                          { color: active ? colors.primary : colors.mutedForeground },
+                        ]}
+                      >
                         {c.label}
                       </Text>
                     </Pressable>
                   );
                 })}
-              </ScrollView>
+              </View>
 
-              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>DIFFICULTY</Text>
-              <View style={styles.diffModalRow}>
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>DIFFICULTY TIER</Text>
+              <View style={styles.diffChoiceRow}>
                 {(["easy", "medium", "hard"] as const).map((d) => {
                   const active = qFormDifficulty === d;
                   return (
@@ -1168,6 +1629,67 @@ export default function AdminScreen() {
                 </Text>
               </Pressable>
             </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ===================== CATEGORY EDIT MODAL ===================== */}
+      <Modal visible={isCategoryModalOpen} animationType="slide" transparent statusBarTranslucent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.foreground }]}>Edit Topic Metadata</Text>
+              <Pressable onPress={() => setIsCategoryModalOpen(false)}>
+                <Feather name="x" size={22} color={colors.foreground} />
+              </Pressable>
+            </View>
+
+            <View style={styles.modalBodyPadding}>
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>TOPIC TITLE</Text>
+              <TextInput
+                style={[styles.textInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]}
+                placeholder="Category Title"
+                placeholderTextColor={colors.mutedForeground}
+                value={catEditLabel}
+                onChangeText={setCatEditLabel}
+              />
+
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>DESCRIPTION</Text>
+              <TextInput
+                style={[styles.textArea, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground, minHeight: 80 }]}
+                placeholder="Short description of this topic"
+                placeholderTextColor={colors.mutedForeground}
+                multiline
+                value={catEditDescription}
+                onChangeText={setCatEditDescription}
+              />
+
+              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>THEME ACCENT COLOR</Text>
+              <View style={styles.colorPaletteRow}>
+                {["#145C3A", "#3B82F6", "#F59E0B", "#8B5CF6", "#EC4899", "#10B981"].map((c) => {
+                  const active = catEditColor === c;
+                  return (
+                    <Pressable
+                      key={c}
+                      onPress={() => setCatEditColor(c)}
+                      style={[
+                        styles.colorSwatch,
+                        { backgroundColor: c, borderColor: active ? colors.foreground : "transparent" },
+                      ]}
+                    >
+                      {active && <Feather name="check" size={14} color="#FFFFFF" />}
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Pressable
+                onPress={handleSaveCategory}
+                style={[styles.modalSubmitBtn, { backgroundColor: colors.primary, marginTop: 24 }]}
+              >
+                <Text style={styles.modalSubmitText}>Save Topic Settings</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>
@@ -1274,7 +1796,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   gateTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontFamily: "Inter_700Bold",
     marginBottom: 8,
     textAlign: "center",
@@ -1295,8 +1817,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   iconButton: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: 12,
     borderWidth: 1,
     alignItems: "center",
@@ -1305,19 +1827,20 @@ const styles = StyleSheet.create({
   badgeRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: 6,
+    marginBottom: 2,
   },
   adminStatusDot: {
     width: 7,
     height: 7,
-    borderRadius: 3.5,
+    borderRadius: 4,
     backgroundColor: "#10B981",
   },
   adminStatusLabel: {
-    color: "#10B981",
     fontSize: 10,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 0.8,
+    color: "#10B981",
+    letterSpacing: 0.6,
   },
   headerTitle: {
     fontSize: 17,
@@ -1328,8 +1851,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingVertical: 7,
+    borderRadius: 12,
     borderWidth: 1,
   },
   exitBtnText: {
@@ -1337,7 +1860,9 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
   },
 
-  tabsScrollWrap: { borderBottomWidth: 1 },
+  tabsScrollWrap: {
+    borderBottomWidth: 1,
+  },
   tabsContainer: {
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -1357,57 +1882,265 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
   },
 
-  contentContainer: { padding: 16 },
-  sectionWrap: { gap: 16 },
+  contentContainer: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+  },
+  sectionWrap: {
+    gap: 14,
+  },
 
-  questionActionBar: {
+  /* Overview Tab Styles */
+  overviewHero: {
+    borderRadius: 18,
+    padding: 18,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  overviewHeroTop: {
     flexDirection: "row",
-    gap: 8,
     alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
   },
-  searchBox: {
-    flex: 1,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    flexDirection: "row",
+  heroShieldWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.15)",
     alignItems: "center",
-    paddingHorizontal: 12,
-    gap: 8,
+    justifyContent: "center",
   },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-  },
-  bulkBtn: {
-    height: 44,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
+  heroEnginePill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    backgroundColor: "rgba(0,0,0,0.3)",
+  },
+  heroEngineDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#10B981",
+  },
+  heroEngineText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
+  heroTitle: {
+    color: "#FFFFFF",
+    fontSize: 20,
+    fontFamily: "Inter_700Bold",
+    marginBottom: 4,
+  },
+  heroSubtitle: {
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 17,
+    marginBottom: 14,
+  },
+  heroActionsRow: {
+    flexDirection: "row",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  heroActionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: "#238451",
+  },
+  heroActionBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+  },
+
+  kpiGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  kpiCard: {
+    width: "48%",
+    flexGrow: 1,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  kpiIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  kpiNumber: {
+    fontSize: 20,
+    fontFamily: "Inter_700Bold",
+    marginBottom: 2,
+  },
+  kpiLabel: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    marginBottom: 6,
+  },
+  kpiSubRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  kpiFooterText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
+  kpiFooterLink: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+  },
+
+  cardContainer: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+  },
+  cardHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+  },
+  cardSubtitle: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+  },
+  statusTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  statusTagText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+  },
+
+  distRow: {
+    marginBottom: 12,
+  },
+  distLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 6,
+  },
+  distColorDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 8,
+  },
+  distName: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+    flex: 1,
+  },
+  distCount: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+  },
+  distTrack: {
+    height: 6,
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  distFill: {
+    height: 6,
+    borderRadius: 3,
+  },
+
+  diagnosticRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(150,150,150,0.15)",
+  },
+  diagLabel: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+  },
+  diagValue: {
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+  },
+
+  /* Question Tab Styles */
+  questionActionBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  searchBox: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+  },
+  bulkBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   bulkBtnText: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
   },
   addBtn: {
-    height: 44,
-    paddingHorizontal: 16,
-    borderRadius: 12,
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
+    paddingHorizontal: 14,
+    height: 42,
+    borderRadius: 12,
   },
   addBtnText: {
     color: "#FFFFFF",
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
   },
 
-  filterScroll: { marginVertical: 2 },
+  filterScroll: {
+    marginVertical: 4,
+  },
   filterPill: {
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -1417,9 +2150,14 @@ const styles = StyleSheet.create({
   },
   filterPillText: {
     fontSize: 12,
-    fontFamily: "Inter_500Medium",
+    fontFamily: "Inter_600SemiBold",
   },
-  diffFilterRow: { flexDirection: "row", gap: 8 },
+
+  diffFilterRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 2,
+  },
   diffFilterBtn: {
     flex: 1,
     paddingVertical: 7,
@@ -1432,27 +2170,65 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
   },
 
-  questionList: { gap: 12, marginTop: 4 },
+  resultsSummaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 4,
+  },
+  resultsSummaryText: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+  },
+  resetFilterText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+  },
+
+  questionList: {
+    gap: 12,
+    marginTop: 6,
+  },
   questionCard: {
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
     padding: 14,
-    gap: 10,
   },
   qCardHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    marginBottom: 8,
   },
-  qTags: { flexDirection: "row", gap: 6 },
-  catTag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  catTagText: { fontSize: 10, fontFamily: "Inter_700Bold" },
-  diffTag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  diffTagText: { fontSize: 10, fontFamily: "Inter_700Bold" },
-  qActions: { flexDirection: "row", gap: 8 },
+  qTags: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  catTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  catTagText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+  },
+  diffTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  diffTagText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+  },
+  qActions: {
+    flexDirection: "row",
+    gap: 6,
+  },
   actionMiniBtn: {
-    width: 30,
-    height: 30,
+    width: 28,
+    height: 28,
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
@@ -1461,8 +2237,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
     lineHeight: 20,
+    marginBottom: 10,
   },
-  qOptionsGrid: { gap: 6 },
+  qOptionsGrid: {
+    gap: 6,
+  },
   qOptionPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -1472,75 +2251,198 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 8,
   },
-  qOptionLabel: { fontSize: 12, fontFamily: "Inter_700Bold" },
-  qOptionText: { fontSize: 12, fontFamily: "Inter_400Regular", flex: 1 },
+  qOptionLabel: {
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+  },
+  qOptionText: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    flex: 1,
+  },
+  qExplanationBox: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 8,
+    padding: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  qExplanationText: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    flex: 1,
+    lineHeight: 15,
+  },
 
+  emptyBox: {
+    padding: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  emptyBoxTitle: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+  },
+  emptyBoxSub: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    textAlign: "center",
+  },
+
+  /* Categories Tab Styles */
+  sectionHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   sectionHeading: {
     fontSize: 16,
     fontFamily: "Inter_700Bold",
   },
   sectionSubheading: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Inter_400Regular",
-    marginTop: -8,
+    marginTop: 2,
+    marginBottom: 10,
   },
-
-  catGrid: { gap: 10 },
+  catGrid: {
+    gap: 10,
+  },
   categoryCard: {
     borderRadius: 14,
     borderWidth: 1,
     padding: 14,
   },
-  catCardTop: { flexDirection: "row", alignItems: "center" },
-  catColorBar: { width: 5, height: 44, borderRadius: 2.5 },
+  catCardTop: {
+    flexDirection: "row",
+  },
+  catColorBar: {
+    width: 6,
+    borderRadius: 3,
+  },
   catTitleRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    marginBottom: 4,
   },
-  catTitle: { fontSize: 15, fontFamily: "Inter_700Bold" },
-  catStatusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  catStatusText: { fontSize: 10, fontFamily: "Inter_700Bold" },
-  catDesc: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
-  catCountInline: { fontSize: 12, fontFamily: "Inter_600SemiBold", marginTop: 4 },
+  catTitle: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+  },
+  catStatusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  catStatusText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+  },
+  catDesc: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 16,
+    marginBottom: 8,
+  },
+  catFooterRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  catCountInline: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
+  editCatBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  editCatBtnText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
 
   matrixCard: {
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
     padding: 14,
-    gap: 16,
+    gap: 12,
   },
   matrixRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  matrixDiffTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
-  matrixDiffSub: { fontSize: 11, fontFamily: "Inter_500Medium" },
-  matrixControlGroup: { alignItems: "center" },
-  matrixControlLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", marginBottom: 4 },
-  matrixPills: { flexDirection: "row", gap: 5 },
+  matrixDiffTitle: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+  },
+  matrixDiffSub: {
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+  },
+  matrixControlGroup: {
+    alignItems: "center",
+  },
+  matrixControlLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_500Medium",
+    marginBottom: 4,
+  },
+  matrixPills: {
+    flexDirection: "row",
+    gap: 4,
+  },
   miniPill: {
     paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingVertical: 5,
+    borderRadius: 8,
     borderWidth: 1,
   },
 
+  /* Sync Tab Styles */
   syncStatusCard: {
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
     padding: 16,
   },
   versionCompareRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-around",
+    justifyContent: "space-between",
   },
-  versionBlock: { alignItems: "center" },
-  versionLabel: { fontSize: 10, fontFamily: "Inter_700Bold", letterSpacing: 0.5 },
-  versionValue: { fontSize: 24, fontFamily: "Inter_700Bold", marginTop: 4 },
-  syncArrowWrap: { paddingHorizontal: 12 },
+  versionBlock: {
+    flex: 1,
+    alignItems: "center",
+  },
+  versionLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    marginBottom: 4,
+    textAlign: "center",
+  },
+  versionValue: {
+    fontSize: 20,
+    fontFamily: "Inter_700Bold",
+  },
+  syncArrowWrap: {
+    paddingHorizontal: 10,
+  },
+  divider: {
+    height: 1,
+  },
+  syncActionsGrid: {
+    gap: 8,
+  },
   syncActionBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -1549,10 +2451,27 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
   },
-  syncActionText: { color: "#FFFFFF", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  syncActionText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+  },
+  syncActionBtnSecondary: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  syncActionSecondaryText: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+  },
 
   featureFlagsCard: {
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
     padding: 16,
   },
@@ -1561,12 +2480,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  flagTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
-  flagDesc: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  flagTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    marginBottom: 2,
+  },
+  flagDesc: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 15,
+  },
   toggleSwitch: {
     width: 44,
     height: 26,
     borderRadius: 13,
+    padding: 2,
     justifyContent: "center",
   },
   toggleKnob: {
@@ -1575,64 +2503,161 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     backgroundColor: "#FFFFFF",
   },
-  divider: { height: 1 },
 
-  userTopBar: { flexDirection: "row", alignItems: "center" },
-  userList: { gap: 12 },
-  userCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
-    gap: 12,
-  },
-  userCardTop: { flexDirection: "row", alignItems: "center" },
-  userAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  userAvatarText: { color: "#FFFFFF", fontSize: 16, fontFamily: "Inter_700Bold" },
-  userNameRow: {
+  dangerCard: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
   },
-  userName: { fontSize: 14, fontFamily: "Inter_700Bold" },
-  roleBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
-  roleBadgeText: { fontSize: 10, fontFamily: "Inter_700Bold" },
-  userEmail: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  userActionsRow: { flexDirection: "row", gap: 6, alignItems: "center" },
-  rolePillBtn: {
-    paddingHorizontal: 10,
+  dangerTitle: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+    marginBottom: 2,
+  },
+  dangerDesc: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    paddingRight: 10,
+  },
+  dangerBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#EF4444",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  dangerBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+  },
+
+  /* User Tab Styles */
+  userTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  userFilterRow: {
+    flexDirection: "row",
+    gap: 6,
+    marginTop: 8,
+  },
+  userFilterPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  userFilterPillText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+  },
+  userList: {
+    gap: 10,
+    marginTop: 8,
+  },
+  userCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  userCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  userAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  userAvatarText: {
+    fontSize: 14,
+    fontFamily: "Inter_700Bold",
+  },
+  userNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  userName: {
+    fontSize: 14,
+    fontFamily: "Inter_700Bold",
+  },
+  roleBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  roleBadgeText: {
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+  },
+  userEmail: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    marginTop: 2,
+  },
+  userStatsRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
+    marginVertical: 10,
   },
-  rolePillText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  userStatItem: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+  },
+  userActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  rolePillBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  rolePillText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
   statusToggleBtn: {
-    marginLeft: "auto",
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 8,
     borderWidth: 1,
+    marginLeft: "auto",
   },
-  statusToggleText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  statusToggleText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
 
+  /* Modals Shared */
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(0,0,0,0.6)",
     justifyContent: "flex-end",
   },
   modalSheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    borderWidth: 1,
-    maxHeight: "88%",
+    borderTopWidth: 1,
+    maxHeight: "90%",
+    paddingBottom: 24,
   },
   modalHeader: {
     flexDirection: "row",
@@ -1640,47 +2665,80 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 20,
     paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(0,0,0,0.06)",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(150,150,150,0.2)",
   },
-  modalTitle: { fontSize: 17, fontFamily: "Inter_700Bold" },
-  modalSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
-  modalScroll: { padding: 20 },
-  modalBodyPadding: { padding: 20 },
+  modalTitle: {
+    fontSize: 17,
+    fontFamily: "Inter_700Bold",
+  },
+  modalSub: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    marginTop: 2,
+  },
+  modalScroll: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  modalBodyPadding: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
   inputLabel: {
     fontSize: 11,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 0.5,
+    marginTop: 10,
     marginBottom: 6,
-    marginTop: 14,
+    letterSpacing: 0.5,
   },
   textInput: {
     height: 44,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 12,
     fontSize: 14,
     fontFamily: "Inter_400Regular",
   },
   textArea: {
-    minHeight: 70,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     padding: 12,
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: "Inter_400Regular",
     textAlignVertical: "top",
   },
-  modalPillScroll: { flexDirection: "row" },
-  catChoicePill: {
+  modalSubmitBtn: {
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    marginVertical: 14,
+  },
+  modalSubmitText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+  },
+  catChoiceRow: {
+    flexDirection: "row",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  catChoiceBtn: {
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
-    marginRight: 8,
   },
-  catChoiceText: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  diffModalRow: { flexDirection: "row", gap: 8 },
+  catChoiceText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+  },
+  diffChoiceRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
   diffChoiceBtn: {
     flex: 1,
     paddingVertical: 8,
@@ -1688,45 +2746,87 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: "center",
   },
-  diffChoiceText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  diffChoiceText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+  },
   optionInputRow: {
     flexDirection: "row",
-    gap: 8,
     alignItems: "center",
+    gap: 8,
     marginBottom: 8,
   },
   correctRadioBtn: {
-    width: 36,
-    height: 44,
-    borderRadius: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  correctRadioLetter: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  correctRadioLetter: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+  },
   optionInput: {
     flex: 1,
-    height: 44,
+    height: 40,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 12,
     fontSize: 13,
     fontFamily: "Inter_400Regular",
   },
-  modalSubmitBtn: {
-    height: 48,
-    borderRadius: 12,
+  bulkSuccessBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#10B98115",
+    padding: 12,
+    borderRadius: 10,
+    marginTop: 10,
+  },
+  bulkSuccessText: {
+    color: "#10B981",
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    flex: 1,
+  },
+  bulkErrorBanner: {
+    backgroundColor: "#EF444415",
+    padding: 12,
+    borderRadius: 10,
+    marginTop: 10,
+  },
+  bulkErrorTitle: {
+    color: "#EF4444",
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+    marginBottom: 4,
+  },
+  bulkErrorLine: {
+    color: "#EF4444",
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    marginBottom: 2,
+  },
+  colorPaletteRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 4,
+  },
+  colorSwatch: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 20,
-    marginBottom: 24,
   },
-  modalSubmitText: {
-    color: "#FFFFFF",
-    fontSize: 15,
-    fontFamily: "Inter_700Bold",
+  roleChoiceRow: {
+    flexDirection: "row",
+    gap: 8,
   },
-  roleChoiceRow: { flexDirection: "row", gap: 8 },
   roleChoiceBtn: {
     flex: 1,
     paddingVertical: 10,
@@ -1734,25 +2834,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: "center",
   },
-  roleChoiceText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-
-  bulkSuccessBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "#10B98118",
-    padding: 12,
-    borderRadius: 10,
-    marginTop: 12,
+  roleChoiceText: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
   },
-  bulkSuccessText: { color: "#10B981", fontSize: 13, fontFamily: "Inter_600SemiBold", flex: 1 },
-  bulkErrorBanner: {
-    backgroundColor: "#EF444415",
-    padding: 12,
-    borderRadius: 10,
-    marginTop: 12,
-    gap: 4,
-  },
-  bulkErrorTitle: { color: "#EF4444", fontSize: 13, fontFamily: "Inter_700Bold" },
-  bulkErrorLine: { color: "#EF4444", fontSize: 12, fontFamily: "Inter_400Regular" },
 });
