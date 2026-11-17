@@ -17,6 +17,13 @@ function getAudioModule(): any {
     return null;
   }
   try {
+    // Check if ExponentAV native module is linked before requiring expo-av
+    const core = require("expo-modules-core");
+    const hasExponentAV = typeof core?.requireOptionalNativeModule === "function" && !!core.requireOptionalNativeModule("ExponentAV");
+    if (!hasExponentAV) {
+      cachedAudioModule = null;
+      return null;
+    }
     const av = require("expo-av");
     cachedAudioModule = av?.Audio ?? null;
   } catch {

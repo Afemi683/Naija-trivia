@@ -55,7 +55,7 @@ const NAIJA_SPOTLIGHT_FACTS = [
   {
     fact: "Zuma Rock in Niger State is a massive 725-metre monolithic inselberg known as the 'Gateway to Abuja', featuring a natural human face contour.",
     tag: "Geography · Zuma Landmark",
-    icon: "mountain",
+    icon: "terrain",
   },
   {
     fact: "Nigeria's national flag was designed in 1959 by Taiwo Akinkunmi, where green symbolizes rich agricultural heritage and white signifies peace.",
