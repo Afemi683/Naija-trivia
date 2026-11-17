@@ -27,11 +27,52 @@ const CATEGORY_ORDER: Category[] = ["history", "geography", "current-affairs"];
 const TAB_BAR_H = Platform.OS === "ios" ? 88 : 68;
 const OFFLINE_QUESTION_COUNT = 10;
 
+/**
+ * Cultural Nigerian Trivia Insights for the Spotlight Card
+ */
+const NAIJA_SPOTLIGHT_FACTS = [
+  {
+    fact: "The Walls of Benin were once four times longer than the Great Wall of China, spanning an estimated 16,000 kilometres of defensive earthworks.",
+    tag: "History · Benin Kingdom",
+    icon: "shield-sword",
+  },
+  {
+    fact: "The confluence of the River Niger and River Benue in Lokoja forms an iconic natural Y-junction where two distinct colored waters flow together.",
+    tag: "Geography · Confluence State",
+    icon: "water-outline",
+  },
+  {
+    fact: "The ancient Nok culture (circa 1500 BC) produced Africa's earliest known life-sized terracotta sculptures and advanced iron-smelting furnaces.",
+    tag: "History · Nok Civilization",
+    icon: "hammer",
+  },
+  {
+    fact: "With over 500 distinct indigenous languages and 250 ethnic groups, Nigeria is one of the most culturally diverse nations in human history.",
+    tag: "Culture · 250+ Ethnic Groups",
+    icon: "earth",
+  },
+  {
+    fact: "Zuma Rock in Niger State is a massive 725-metre monolithic inselberg known as the 'Gateway to Abuja', featuring a natural human face contour.",
+    tag: "Geography · Zuma Landmark",
+    icon: "mountain",
+  },
+  {
+    fact: "Nigeria's national flag was designed in 1959 by Taiwo Akinkunmi, where green symbolizes rich agricultural heritage and white signifies peace.",
+    tag: "Civics · National Identity",
+    icon: "flag-variant",
+  },
+  {
+    fact: "Yankari National Park in Bauchi boasts the Wikki Warm Springs, producing crystal-clear, mineral-rich spring water at a soothing 31.1°C year-round.",
+    tag: "Geography · Yankari Reserve",
+    icon: "tree-outline",
+  },
+];
+
 function getGreeting(): string {
   const hour = new Date().getHours();
   if (hour < 12) return "E kaaro · Good Morning";
   if (hour < 17) return "Kedu · Good Afternoon";
-  return "Bawo ni · Good Evening";
+  return "Barka · Good Evening";
 }
 
 /**
@@ -42,10 +83,9 @@ function MusicPlayerPill() {
   const colors = useColors();
   const [isPlaying, setIsPlaying] = useState(soundEffects.getMusicPlaying());
 
-  // Animated equalizer bar heights
-  const bar1 = useRef(new Animated.Value(6)).current;
-  const bar2 = useRef(new Animated.Value(14)).current;
-  const bar3 = useRef(new Animated.Value(10)).current;
+  const bar1 = useRef(new Animated.Value(5)).current;
+  const bar2 = useRef(new Animated.Value(12)).current;
+  const bar3 = useRef(new Animated.Value(8)).current;
 
   useEffect(() => {
     const unsubscribe = soundEffects.subscribe(() => {
@@ -60,16 +100,16 @@ function MusicPlayerPill() {
       animLoop = Animated.loop(
         Animated.parallel([
           Animated.sequence([
-            Animated.timing(bar1, { toValue: 14, duration: 240, useNativeDriver: false }),
-            Animated.timing(bar1, { toValue: 4, duration: 240, useNativeDriver: false }),
+            Animated.timing(bar1, { toValue: 14, duration: 220, useNativeDriver: false }),
+            Animated.timing(bar1, { toValue: 4, duration: 220, useNativeDriver: false }),
           ]),
           Animated.sequence([
-            Animated.timing(bar2, { toValue: 5, duration: 200, useNativeDriver: false }),
-            Animated.timing(bar2, { toValue: 16, duration: 200, useNativeDriver: false }),
+            Animated.timing(bar2, { toValue: 5, duration: 180, useNativeDriver: false }),
+            Animated.timing(bar2, { toValue: 15, duration: 180, useNativeDriver: false }),
           ]),
           Animated.sequence([
-            Animated.timing(bar3, { toValue: 16, duration: 280, useNativeDriver: false }),
-            Animated.timing(bar3, { toValue: 6, duration: 280, useNativeDriver: false }),
+            Animated.timing(bar3, { toValue: 15, duration: 260, useNativeDriver: false }),
+            Animated.timing(bar3, { toValue: 6, duration: 260, useNativeDriver: false }),
           ]),
         ])
       );
@@ -95,7 +135,7 @@ function MusicPlayerPill() {
   return (
     <Pressable
       onPress={handleToggle}
-      hitSlop={10}
+      hitSlop={8}
       style={[
         styles.musicPill,
         {
@@ -105,12 +145,18 @@ function MusicPlayerPill() {
       ]}
     >
       <View style={styles.equalizerBars}>
-        <Animated.View style={[styles.eqBar, { height: bar1, backgroundColor: isPlaying ? colors.primary : colors.mutedForeground }]} />
-        <Animated.View style={[styles.eqBar, { height: bar2, backgroundColor: isPlaying ? colors.primary : colors.mutedForeground }]} />
-        <Animated.View style={[styles.eqBar, { height: bar3, backgroundColor: isPlaying ? colors.primary : colors.mutedForeground }]} />
+        <Animated.View
+          style={[styles.eqBar, { height: bar1, backgroundColor: isPlaying ? colors.primary : colors.mutedForeground }]}
+        />
+        <Animated.View
+          style={[styles.eqBar, { height: bar2, backgroundColor: isPlaying ? colors.primary : colors.mutedForeground }]}
+        />
+        <Animated.View
+          style={[styles.eqBar, { height: bar3, backgroundColor: isPlaying ? colors.primary : colors.mutedForeground }]}
+        />
       </View>
       <Text style={[styles.musicPillText, { color: isPlaying ? colors.primary : colors.mutedForeground }]}>
-        {isPlaying ? "Afrobeat BGM" : "Music Off"}
+        {isPlaying ? "Afrobeat" : "Music"}
       </Text>
     </Pressable>
   );
@@ -133,7 +179,7 @@ function SfxToggleButton() {
       onPress={handleToggle}
       hitSlop={8}
       style={[
-        styles.soundBtn,
+        styles.sfxBtn,
         {
           backgroundColor: colors.card,
           borderColor: colors.border,
@@ -142,17 +188,195 @@ function SfxToggleButton() {
     >
       <Feather
         name={sfxMuted ? "volume-x" : "volume-2"}
-        size={16}
+        size={15}
         color={sfxMuted ? colors.mutedForeground : colors.primary}
       />
     </Pressable>
   );
 }
 
-function ScholarRankCard() {
+/**
+ * Top Header with Profile Avatar, Nigerian Flag Identity & Sound Controls
+ */
+function TopHeader({ displayName }: { displayName: string }) {
+  const colors = useColors();
+  const { isOnline } = useNetwork();
+  const greeting = useMemo(() => getGreeting(), []);
+  const initial = displayName.trim().charAt(0).toUpperCase() || "N";
+
+  const handleAvatarPress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    router.push("/(tabs)/profile");
+  };
+
+  return (
+    <View style={styles.header}>
+      <Pressable onPress={handleAvatarPress} style={styles.headerUserRow} hitSlop={6}>
+        <View style={[styles.avatarWrap, { backgroundColor: colors.primary, borderColor: colors.card }]}>
+          <Text style={styles.avatarText}>{initial}</Text>
+          <View style={[styles.avatarOnlineDot, { backgroundColor: isOnline ? "#268B57" : "#E5A33B" }]} />
+        </View>
+
+        <View style={styles.headerNameCol}>
+          <View style={styles.brandRow}>
+            <View style={styles.flagStripeGroup}>
+              <View style={[styles.flagStripe, { backgroundColor: "#145C3A" }]} />
+              <View style={[styles.flagStripe, { backgroundColor: "#FFFFFF" }]} />
+              <View style={[styles.flagStripe, { backgroundColor: "#145C3A" }]} />
+            </View>
+            <Text style={[styles.brandLabel, { color: colors.primary }]}>NAIJA TRIVIA</Text>
+          </View>
+
+          <Text style={[styles.greetingTitle, { color: colors.foreground }]} numberOfLines={1}>
+            {greeting}, {displayName}!
+          </Text>
+          <Text style={[styles.greetingSubtitle, { color: colors.mutedForeground }]}>
+            Learn Nigeria · Play · Compete
+          </Text>
+        </View>
+      </Pressable>
+
+      {/* Header Action Controls */}
+      <View style={styles.headerControlsCluster}>
+        <MusicPlayerPill />
+        <SfxToggleButton />
+        <View
+          style={[
+            styles.networkBadge,
+            {
+              backgroundColor: isOnline ? "rgba(38, 139, 87, 0.12)" : "rgba(229, 163, 59, 0.12)",
+              borderColor: isOnline ? "rgba(38, 139, 87, 0.3)" : "rgba(229, 163, 59, 0.3)",
+            },
+          ]}
+        >
+          <View style={[styles.networkDot, { backgroundColor: isOnline ? "#268B57" : "#E5A33B" }]} />
+          <Text style={[styles.networkText, { color: isOnline ? "#268B57" : "#E5A33B" }]}>
+            {isOnline ? "Live" : "Offline"}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Featured Hero: Prominent Nigerian Daily Challenge & Quick Arcade Sprint
+ */
+function DailyQuestHero() {
+  const colors = useColors();
+  const { isOnline } = useNetwork();
+  const { daily, hasDailyBeenPlayed } = useGame();
+  const today = getTodayDateString();
+  const played = hasDailyBeenPlayed(today);
+  const todayRecord = daily.history.find((r) => r.date === today);
+  const scale = useRef(new Animated.Value(1)).current;
+
+  const handleStartDaily = () => {
+    soundEffects.playTalkingDrum(1.1);
+    router.push("/daily");
+  };
+
+  const handleQuickSprint = () => {
+    soundEffects.playTalkingDrum(1.2);
+    const randomCat = CATEGORY_ORDER[Math.floor(Math.random() * CATEGORY_ORDER.length)];
+    router.push({ pathname: "/quiz", params: { category: randomCat } });
+  };
+
+  return (
+    <Animated.View style={[styles.heroCardWrap, { transform: [{ scale }] }]}>
+      <LinearGradient
+        colors={["#0B3828", "#145C3A", "#1D754C"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.heroGradient}
+      >
+        {/* Decorative subtle background ring */}
+        <View style={styles.heroBackgroundCircle} />
+
+        {/* Top Badges Row */}
+        <View style={styles.heroBadgeRow}>
+          <View style={styles.questPill}>
+            <MaterialCommunityIcons name="fire" size={14} color="#FDE68A" />
+            <Text style={styles.questPillText}>DAILY QUEST</Text>
+          </View>
+
+          <View style={styles.xpRewardPill}>
+            <MaterialCommunityIcons name="lightning-bolt" size={13} color="#FDE68A" />
+            <Text style={styles.xpRewardText}>+100 XP REWARD</Text>
+          </View>
+
+          {daily.streak > 0 && (
+            <View style={styles.streakPill}>
+              <MaterialCommunityIcons name="fire" size={13} color="#FFFFFF" />
+              <Text style={styles.streakPillText}>{daily.streak}d Streak</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Hero Title & Information */}
+        <View style={styles.heroContent}>
+          <Text style={styles.heroTitle}>Today's Naija Challenge</Text>
+          <Text style={styles.heroSubtitle}>
+            20 handpicked trivia questions across History, Geography & Current Affairs.
+          </Text>
+        </View>
+
+        {/* Primary Action Button */}
+        <View style={styles.heroActionsRow}>
+          {played ? (
+            <Pressable
+              onPress={handleStartDaily}
+              onPressIn={() => Animated.spring(scale, { toValue: 0.98, useNativeDriver: true }).start()}
+              onPressOut={() => Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start()}
+              style={styles.heroPrimaryBtnPlayed}
+            >
+              <MaterialCommunityIcons name="check-decagram" size={18} color="#145C3A" />
+              <Text style={styles.heroPrimaryBtnPlayedText}>
+                Completed · {todayRecord?.score ?? 0}/{todayRecord?.total ?? 20} Correct
+              </Text>
+              <Feather name="chevron-right" size={16} color="#145C3A" />
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={handleStartDaily}
+              onPressIn={() => Animated.spring(scale, { toValue: 0.98, useNativeDriver: true }).start()}
+              onPressOut={() => Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start()}
+              style={styles.heroPrimaryBtn}
+            >
+              <Text style={styles.heroPrimaryBtnText}>Start Today's Quest</Text>
+              <View style={styles.heroBtnArrowCircle}>
+                <Feather name="arrow-right" size={14} color="#FFFFFF" />
+              </View>
+            </Pressable>
+          )}
+
+          {/* Quick 10-Question Sprint Button */}
+          <Pressable
+            onPress={handleQuickSprint}
+            hitSlop={6}
+            style={styles.quickSprintBtn}
+          >
+            <MaterialCommunityIcons name="flash" size={14} color="#FDE68A" />
+            <Text style={styles.quickSprintBtnText}>Quick 10-Q</Text>
+          </Pressable>
+        </View>
+      </LinearGradient>
+    </Animated.View>
+  );
+}
+
+/**
+ * Unified Scholar Progress & Stats Card
+ * Replaces separate clunky cards with one harmonious, elegant dashboard element.
+ */
+function ScholarDashboardCard() {
   const colors = useColors();
   const { leaderboard } = useGame();
+  const totalGames = leaderboard.length;
   const totalScore = leaderboard.reduce((s, e) => s + e.score, 0);
+  const totalQ = leaderboard.reduce((s, e) => s + e.totalQuestions, 0);
+  const accuracy = totalQ > 0 ? Math.round((totalScore / totalQ) * 100) : 0;
+  const bestStreak = leaderboard.reduce((s, e) => Math.max(s, e.streak), 0);
 
   const { rankTitle, nextThreshold, currentThreshold } = useMemo(() => {
     if (totalScore >= 500) {
@@ -173,234 +397,136 @@ function ScholarRankCard() {
   );
 
   return (
-    <View style={[styles.scholarCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={styles.scholarTopRow}>
-        <View style={styles.scholarLeft}>
-          <Text style={[styles.scholarLabel, { color: colors.mutedForeground }]}>SCHOLAR RANK</Text>
-          <Text style={[styles.scholarTitle, { color: colors.foreground }]}>{rankTitle}</Text>
+    <View style={[styles.dashboardCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      {/* Top: Scholar Level & Rank */}
+      <View style={styles.rankHeaderRow}>
+        <View style={styles.rankLeft}>
+          <Text style={[styles.rankTagLabel, { color: colors.mutedForeground }]}>SCHOLAR RANK</Text>
+          <Text style={[styles.rankTitleText, { color: colors.foreground }]}>{rankTitle}</Text>
         </View>
-        <View style={[styles.xpCounterBadge, { backgroundColor: colors.accentLight }]}>
+        <View style={[styles.xpPillWrap, { backgroundColor: colors.accentLight }]}>
           <MaterialCommunityIcons name="lightning-bolt" size={14} color={colors.accent} />
-          <Text style={[styles.xpCounterText, { color: colors.accent }]}>{totalScore} XP</Text>
+          <Text style={[styles.xpPillText, { color: colors.accent }]}>{totalScore} XP</Text>
         </View>
       </View>
 
-      <View style={[styles.scholarProgressTrack, { backgroundColor: colors.muted }]}>
+      {/* Progress Track */}
+      <View style={[styles.progressTrack, { backgroundColor: colors.muted }]}>
         <View
           style={[
-            styles.scholarProgressFill,
+            styles.progressFill,
             { width: `${Math.round(progress * 100)}%`, backgroundColor: colors.primary },
           ]}
         />
       </View>
-      <View style={styles.scholarProgressFooter}>
-        <Text style={[styles.scholarProgressText, { color: colors.mutedForeground }]}>
+      <View style={styles.progressFooter}>
+        <Text style={[styles.progressSubtext, { color: colors.mutedForeground }]}>
           {totalScore} / {nextThreshold} XP to rank up
         </Text>
-        <Text style={[styles.scholarProgressText, { color: colors.primary, fontFamily: "Inter_600SemiBold" }]}>
+        <Text style={[styles.progressPercent, { color: colors.primary }]}>
           {Math.round(progress * 100)}%
         </Text>
       </View>
-    </View>
-  );
-}
 
-function StatItem({
-  label,
-  value,
-  color,
-  icon,
-}: {
-  label: string;
-  value: string;
-  color: string;
-  icon: React.ReactNode;
-}) {
-  const colors = useColors();
-  return (
-    <View style={styles.statItem}>
-      <View style={styles.statIconRow}>
-        <View style={[styles.statIconWrap, { backgroundColor: color + "16" }]}>
-          {icon}
+      {/* Subtle Divider */}
+      <View style={[styles.dashboardDivider, { backgroundColor: colors.border }]} />
+
+      {/* Bottom: 3-Column Key Stats */}
+      <View style={styles.statsRow}>
+        <View style={styles.statColumn}>
+          <View style={[styles.statIconBadge, { backgroundColor: colors.primaryLight }]}>
+            <Feather name="play" size={12} color={colors.primary} />
+          </View>
+          <Text style={[styles.statNumber, { color: colors.foreground }]}>{totalGames}</Text>
+          <Text style={[styles.statCaption, { color: colors.mutedForeground }]}>Quizzes</Text>
         </View>
-        <Text style={[styles.statValue, { color }]}>{value}</Text>
-      </View>
-      <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>{label}</Text>
-    </View>
-  );
-}
 
-function StatsBar() {
-  const colors = useColors();
-  const { leaderboard } = useGame();
-  const totalGames = leaderboard.length;
-  const totalScore = leaderboard.reduce((s, e) => s + e.score, 0);
-  const totalQ = leaderboard.reduce((s, e) => s + e.totalQuestions, 0);
-  const accuracy = totalQ > 0 ? Math.round((totalScore / totalQ) * 100) : 0;
-  const bestStreak = leaderboard.reduce((s, e) => Math.max(s, e.streak), 0);
+        <View style={[styles.statColDivider, { backgroundColor: colors.border }]} />
 
-  if (totalGames === 0) {
-    return (
-      <View style={[styles.emptyStatsBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={[styles.emptyStatsIconWrap, { backgroundColor: colors.primaryLight }]}>
-          <Feather name="zap" size={22} color={colors.primary} />
+        <View style={styles.statColumn}>
+          <View style={[styles.statIconBadge, { backgroundColor: colors.accentLight }]}>
+            <Feather name="target" size={12} color={colors.accent} />
+          </View>
+          <Text style={[styles.statNumber, { color: colors.foreground }]}>{accuracy}%</Text>
+          <Text style={[styles.statCaption, { color: colors.mutedForeground }]}>Accuracy</Text>
         </View>
-        <View style={styles.emptyStatsContent}>
-          <Text style={[styles.emptyStatsTitle, { color: colors.foreground }]}>Your Trivia Quest Begins</Text>
-          <Text style={[styles.emptyStatsText, { color: colors.mutedForeground }]}>
-            Play your first quiz to start tracking your progress!
-          </Text>
+
+        <View style={[styles.statColDivider, { backgroundColor: colors.border }]} />
+
+        <View style={styles.statColumn}>
+          <View style={[styles.statIconBadge, { backgroundColor: "rgba(139, 92, 246, 0.15)" }]}>
+            <MaterialCommunityIcons name="fire" size={14} color="#8B5CF6" />
+          </View>
+          <Text style={[styles.statNumber, { color: colors.foreground }]}>{bestStreak}x</Text>
+          <Text style={[styles.statCaption, { color: colors.mutedForeground }]}>Best Streak</Text>
         </View>
       </View>
-    );
-  }
-
-  return (
-    <View style={[styles.statsBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <StatItem
-        label="Quizzes"
-        value={String(totalGames)}
-        color={colors.primary}
-        icon={<Feather name="play" size={13} color={colors.primary} />}
-      />
-      <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
-      <StatItem
-        label="Accuracy"
-        value={`${accuracy}%`}
-        color={colors.accent}
-        icon={<Feather name="target" size={13} color={colors.accent} />}
-      />
-      <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
-      <StatItem
-        label="Best Streak"
-        value={`${bestStreak}x`}
-        color="#8B5CF6"
-        icon={<MaterialCommunityIcons name="fire" size={15} color="#8B5CF6" />}
-      />
     </View>
   );
 }
 
-function QuickPlayHero() {
-  const scale = useRef(new Animated.Value(1)).current;
+/**
+ * Interactive "Did You Know?" Nigerian Spotlight Card
+ * Educates users with authentic Nigerian trivia & proverbs. Tap to shuffle!
+ */
+function NaijaSpotlightCard() {
+  const colors = useColors();
+  const [factIndex, setFactIndex] = useState(() => Math.floor(Math.random() * NAIJA_SPOTLIGHT_FACTS.length));
+  const spinValue = useRef(new Animated.Value(0)).current;
 
-  const handleQuickPlay = () => {
-    soundEffects.playTalkingDrum(1.1);
-    const randomCat = CATEGORY_ORDER[Math.floor(Math.random() * CATEGORY_ORDER.length)];
-    router.push({ pathname: "/quiz", params: { category: randomCat } });
+  const currentFact = NAIJA_SPOTLIGHT_FACTS[factIndex];
+
+  const handleNextFact = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    Animated.timing(spinValue, {
+      toValue: 1,
+      duration: 350,
+      useNativeDriver: true,
+    }).start(() => {
+      spinValue.setValue(0);
+    });
+    setFactIndex((prev) => (prev + 1) % NAIJA_SPOTLIGHT_FACTS.length);
   };
 
+  const spin = spinValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "360deg"],
+  });
+
   return (
-    <Animated.View style={{ transform: [{ scale }], marginBottom: 16 }}>
-      <Pressable
-        onPress={handleQuickPlay}
-        onPressIn={() => Animated.spring(scale, { toValue: 0.98, useNativeDriver: true }).start()}
-        onPressOut={() => Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start()}
-      >
-        <LinearGradient
-          colors={["#008751", "#059669", "#047857"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.quickPlayCard}
-        >
-          <View style={styles.quickPlayLeft}>
-            <View style={styles.quickPlayBadge}>
-              <MaterialCommunityIcons name="lightning-bolt" size={14} color="#FDE68A" />
-              <Text style={styles.quickPlayBadgeText}>INSTANT ARCADE PLAY</Text>
-            </View>
-            <Text style={styles.quickPlayTitle}>Quick Trivia Challenge</Text>
-            <Text style={styles.quickPlaySubtitle}>Jump into a rapid 10-question sprint</Text>
-          </View>
-          <View style={styles.quickPlayBtnPill}>
-            <Text style={styles.quickPlayBtnText}>START</Text>
-            <Feather name="arrow-right" size={14} color="#008751" />
-          </View>
-        </LinearGradient>
-      </Pressable>
-    </Animated.View>
+    <View style={[styles.spotlightCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={styles.spotlightTopRow}>
+        <View style={styles.spotlightTagBadge}>
+          <MaterialCommunityIcons name="lightbulb-on" size={14} color={colors.accent} />
+          <Text style={[styles.spotlightTagText, { color: colors.accent }]}>NAIJA SPOTLIGHT</Text>
+        </View>
+
+        <Pressable onPress={handleNextFact} hitSlop={8} style={styles.shuffleBtn}>
+          <Animated.View style={{ transform: [{ rotate: spin }] }}>
+            <Feather name="refresh-cw" size={13} color={colors.primary} />
+          </Animated.View>
+          <Text style={[styles.shuffleBtnText, { color: colors.primary }]}>Tap for more</Text>
+        </Pressable>
+      </View>
+
+      <Text style={[styles.spotlightFactText, { color: colors.foreground }]}>
+        "{currentFact.fact}"
+      </Text>
+
+      <View style={styles.spotlightFooter}>
+        <View style={[styles.categoryOriginTag, { backgroundColor: colors.primaryLight }]}>
+          <MaterialCommunityIcons name={currentFact.icon as any} size={12} color={colors.primary} />
+          <Text style={[styles.categoryOriginText, { color: colors.primary }]}>{currentFact.tag}</Text>
+        </View>
+      </View>
+    </View>
   );
 }
 
-function DailyChallengeBanner() {
-  const colors = useColors();
-  const { isOnline } = useNetwork();
-  const { daily, hasDailyBeenPlayed } = useGame();
-  const today = getTodayDateString();
-  const played = hasDailyBeenPlayed(today);
-  const todayRecord = daily.history.find((r) => r.date === today);
-  const scale = useRef(new Animated.Value(1)).current;
-
-  return (
-    <Animated.View style={[styles.dailyWrap, { transform: [{ scale }] }]}>
-      <Pressable
-        onPress={() => {
-          soundEffects.playTalkingDrum(0.9);
-          router.push("/daily");
-        }}
-        onPressIn={() => Animated.spring(scale, { toValue: 0.98, useNativeDriver: true }).start()}
-        onPressOut={() => Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start()}
-      >
-        {played ? (
-          <View style={[styles.dailyBannerPlayed, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[styles.dailyIconWrapPlayed, { backgroundColor: colors.primaryLight }]}>
-              <MaterialCommunityIcons name="check-decagram" size={26} color={colors.primary} />
-            </View>
-            <View style={styles.dailyBody}>
-              <Text style={[styles.dailyLabelPlayed, { color: colors.mutedForeground }]}>TODAY'S QUEST COMPLETED</Text>
-              <Text style={[styles.dailyTitlePlayed, { color: colors.foreground }]}>
-                {todayRecord?.score ?? 0} of {todayRecord?.total ?? 20} Correct Answers
-              </Text>
-              {daily.streak > 0 && (
-                <View style={styles.streakRow}>
-                  <MaterialCommunityIcons name="fire" size={14} color="#F59E0B" />
-                  <Text style={[styles.streakText, { color: "#F59E0B" }]}>{daily.streak} day streak active</Text>
-                </View>
-              )}
-            </View>
-            <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
-          </View>
-        ) : (
-          <View style={[styles.dailyCardModern, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.dailyTopRow}>
-              <View style={[styles.dailyIconModern, { backgroundColor: colors.accentLight }]}>
-                <MaterialCommunityIcons name="fire" size={24} color={colors.accent} />
-              </View>
-              <View style={styles.dailyHeaderTexts}>
-                <View style={styles.dailyBadgeRow}>
-                  <Text style={[styles.dailyBadgeText, { color: colors.accent }]}>DAILY QUEST</Text>
-                  <View style={[styles.xpPill, { backgroundColor: colors.primaryLight }]}>
-                    <Text style={[styles.xpText, { color: colors.primary }]}>+100 XP</Text>
-                  </View>
-                </View>
-                <Text style={[styles.dailyMainTitle, { color: colors.foreground }]}>
-                  20 Curated Daily Questions
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.dailyFooterRow}>
-              <View style={styles.streakRow}>
-                <MaterialCommunityIcons name="fire" size={15} color="#F59E0B" />
-                <Text style={[styles.streakTextDark, { color: colors.mutedForeground }]}>
-                  {daily.streak > 0 ? `${daily.streak} day streak` : "Start day 1 today"}
-                </Text>
-                {!isOnline && (
-                  <Text style={[styles.offlineDotText, { color: colors.accent }]}>· Offline Ready</Text>
-                )}
-              </View>
-              <View style={[styles.playPillSmall, { backgroundColor: colors.primary }]}>
-                <Text style={styles.playPillSmallText}>Play Quest</Text>
-                <Feather name="arrow-right" size={12} color="#FFFFFF" />
-              </View>
-            </View>
-          </View>
-        )}
-      </Pressable>
-    </Animated.View>
-  );
-}
-
-function CategoryGameCard({ category }: { category: Category }) {
+/**
+ * Beautiful, Modern Category Card with Rich Banner & Gameplay Call to Action
+ */
+function CategoryCard({ category }: { category: Category }) {
   const colors = useColors();
   const { isOnline } = useNetwork();
   const { getBestForCategory } = useGame();
@@ -408,74 +534,83 @@ function CategoryGameCard({ category }: { category: Category }) {
   const info = CATEGORIES[category];
   const best = getBestForCategory(category);
 
+  const handlePlay = () => {
+    soundEffects.playTalkingDrum(1.0);
+    router.push({ pathname: "/quiz", params: { category } });
+  };
+
   return (
     <Animated.View style={{ transform: [{ scale }], marginBottom: 16 }}>
       <Pressable
-        onPress={() => {
-          soundEffects.playTalkingDrum(1.0);
-          router.push({ pathname: "/quiz", params: { category } });
-        }}
-        onPressIn={() => Animated.spring(scale, { toValue: 0.97, useNativeDriver: true }).start()}
+        onPress={handlePlay}
+        onPressIn={() => Animated.spring(scale, { toValue: 0.98, useNativeDriver: true }).start()}
         onPressOut={() => Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start()}
         style={[
-          styles.gameCard,
+          styles.categoryCard,
           {
             backgroundColor: colors.card,
             borderColor: colors.border,
           },
         ]}
       >
-        {/* Thematic Category Game Banner Illustration */}
-        <View style={styles.gameBannerContainer}>
+        {/* Banner with Scrim Overlay */}
+        <View style={styles.categoryBannerWrap}>
           <Image
             source={info.banner}
-            style={styles.gameBannerImage}
+            style={styles.categoryBannerImg}
             contentFit="cover"
             transition={300}
           />
           <LinearGradient
-            colors={["transparent", "rgba(0,0,0,0.65)", "rgba(0,0,0,0.92)"]}
-            style={styles.gameBannerGradient}
+            colors={["rgba(0,0,0,0.15)", "rgba(0,0,0,0.55)", "rgba(0,0,0,0.92)"]}
+            style={styles.categoryBannerGradient}
           />
-          <View style={[styles.bannerCategoryTag, { backgroundColor: info.color }]}>
+
+          {/* Category Signature Badge */}
+          <View style={[styles.categoryBadge, { backgroundColor: info.color }]}>
             <Feather name={info.icon as any} size={12} color="#FFFFFF" />
-            <Text style={styles.bannerCategoryTagText}>{info.label.toUpperCase()}</Text>
+            <Text style={styles.categoryBadgeText}>{info.label.toUpperCase()}</Text>
           </View>
+
+          {/* High Score Trophy */}
           {best && (
-            <View style={styles.bannerHighScorePill}>
+            <View style={styles.highScorePill}>
               <MaterialCommunityIcons name="trophy" size={12} color="#F59E0B" />
-              <Text style={styles.bannerHighScoreText}>
-                {best.score}/{best.totalQuestions}
+              <Text style={styles.highScoreText}>
+                Best: {best.score}/{best.totalQuestions}
               </Text>
             </View>
           )}
         </View>
 
-        {/* Card Body & Details */}
-        <View style={styles.gameCardBody}>
-          <View style={styles.gameCardHeader}>
-            <Text style={[styles.gameCardTitle, { color: colors.foreground }]}>{info.label}</Text>
-            <View style={[styles.playPillAction, { backgroundColor: colors.primaryLight }]}>
-              <Text style={[styles.playPillActionText, { color: colors.primary }]}>PLAY</Text>
-              <Feather name="chevron-right" size={14} color={colors.primary} />
+        {/* Card Details & Play Action */}
+        <View style={styles.categoryBody}>
+          <View style={styles.categoryTitleRow}>
+            <Text style={[styles.categoryTitle, { color: colors.foreground }]}>{info.label}</Text>
+            <View style={[styles.playPill, { backgroundColor: colors.primary }]}>
+              <Text style={styles.playPillText}>Play</Text>
+              <Feather name="arrow-right" size={13} color="#FFFFFF" />
             </View>
           </View>
 
-          <Text style={[styles.gameCardDesc, { color: colors.mutedForeground }]} numberOfLines={2}>
+          <Text style={[styles.categoryDesc, { color: colors.mutedForeground }]} numberOfLines={2}>
             {info.description}
           </Text>
 
-          <View style={styles.gameCardFooter}>
+          {/* Metadata Chips */}
+          <View style={styles.categoryMetaRow}>
             <View style={[styles.metaChip, { backgroundColor: colors.muted }]}>
               <Feather name="help-circle" size={11} color={colors.mutedForeground} />
               <Text style={[styles.metaChipText, { color: colors.mutedForeground }]}>
                 {isOnline ? "10 Questions" : `${OFFLINE_QUESTION_COUNT} Offline Qs`}
               </Text>
             </View>
+
             <View style={[styles.metaChip, { backgroundColor: colors.muted }]}>
               <Feather name="clock" size={11} color={colors.mutedForeground} />
               <Text style={[styles.metaChipText, { color: colors.mutedForeground }]}>15s Timer</Text>
             </View>
+
             <View style={[styles.metaChip, { backgroundColor: colors.muted }]}>
               <Feather name="zap" size={11} color={colors.accent} />
               <Text style={[styles.metaChipText, { color: colors.accent }]}>+50 XP</Text>
@@ -487,25 +622,35 @@ function CategoryGameCard({ category }: { category: Category }) {
   );
 }
 
-function PowerupsShowcase() {
+/**
+ * Compact Lifelines & Arsenal Strip
+ */
+function LifelinesPreview() {
   const colors = useColors();
 
   return (
-    <View style={[styles.powerupsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[styles.powerupsHeader, { color: colors.mutedForeground }]}>IN-GAME LIFELINES READY</Text>
-      <View style={styles.powerupsRow}>
-        <View style={[styles.powerupItem, { backgroundColor: colors.primaryLight }]}>
+    <View style={[styles.lifelinesCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={styles.lifelinesHeader}>
+        <MaterialCommunityIcons name="shield-check" size={15} color={colors.primary} />
+        <Text style={[styles.lifelinesTitle, { color: colors.mutedForeground }]}>
+          IN-GAME LIFELINES READY
+        </Text>
+      </View>
+
+      <View style={styles.lifelinesGrid}>
+        <View style={[styles.lifelineChip, { backgroundColor: colors.primaryLight }]}>
           <MaterialCommunityIcons name="circle-half-full" size={18} color={colors.primary} />
-          <View>
-            <Text style={[styles.powerupName, { color: colors.foreground }]}>50:50</Text>
-            <Text style={[styles.powerupSub, { color: colors.mutedForeground }]}>Removes 2 wrong</Text>
+          <View style={styles.lifelineTextCol}>
+            <Text style={[styles.lifelineName, { color: colors.foreground }]}>50:50 Lifeline</Text>
+            <Text style={[styles.lifelineSub, { color: colors.mutedForeground }]}>Eliminates 2 wrong options</Text>
           </View>
         </View>
-        <View style={[styles.powerupItem, { backgroundColor: colors.accentLight }]}>
+
+        <View style={[styles.lifelineChip, { backgroundColor: colors.accentLight }]}>
           <MaterialCommunityIcons name="timer-sand" size={18} color={colors.accent} />
-          <View>
-            <Text style={[styles.powerupName, { color: colors.foreground }]}>Freeze</Text>
-            <Text style={[styles.powerupSub, { color: colors.mutedForeground }]}>+10s extra time</Text>
+          <View style={styles.lifelineTextCol}>
+            <Text style={[styles.lifelineName, { color: colors.foreground }]}>Freeze Timer</Text>
+            <Text style={[styles.lifelineSub, { color: colors.mutedForeground }]}>+10s extra thinking time</Text>
           </View>
         </View>
       </View>
@@ -516,13 +661,11 @@ function PowerupsShowcase() {
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { isOnline } = useNetwork();
   const { user, isGuest } = useAuth();
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 36 : insets.top;
   const botPad = (isWeb ? 34 : insets.bottom) + TAB_BAR_H;
 
-  const greeting = useMemo(() => getGreeting(), []);
   const displayName = user?.name || (isGuest ? "Chief" : "Champion");
 
   return (
@@ -530,70 +673,42 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad + 14, paddingBottom: botPad + 16 },
+          { paddingTop: topPad + 12, paddingBottom: botPad + 20 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Header Bar with Live Music Player */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <View style={styles.flagBadge}>
-              <View style={[styles.flagDot, { backgroundColor: "#145C3A" }]} />
-              <View style={[styles.flagDot, { backgroundColor: "#FFFFFF" }]} />
-              <View style={[styles.flagDot, { backgroundColor: "#145C3A" }]} />
-              <Text style={[styles.flagText, { color: colors.primary }]}>NAIJA TRIVIA</Text>
-            </View>
-            <Text style={[styles.greetingText, { color: colors.foreground }]}>
-              {greeting}, {displayName}! 👋
-            </Text>
-            <Text style={[styles.appSubtitle, { color: colors.mutedForeground }]}>
-              {isOnline ? "Learn Nigeria. Play. Compete." : "Offline practice mode · All categories ready"}
-            </Text>
-          </View>
+        {/* Modern Top Header with Identity & Audio Controls */}
+        <TopHeader displayName={displayName} />
 
-          <View style={styles.headerControlsCol}>
-            <MusicPlayerPill />
-            <View style={styles.headerSmallControls}>
-              <SfxToggleButton />
-              <View style={[styles.statusChip, { backgroundColor: isOnline ? "#10B98118" : "#F59E0B18", borderColor: isOnline ? "#10B98140" : "#F59E0B40" }]}>
-                <View style={[styles.statusDot, { backgroundColor: isOnline ? "#10B981" : "#F59E0B" }]} />
-                <Text style={[styles.statusText, { color: isOnline ? "#10B981" : "#F59E0B" }]}>
-                  {isOnline ? "Online" : "Offline"}
-                </Text>
-              </View>
-            </View>
-          </View>
-        </View>
+        {/* Hero: Featured Daily Quest with Instant Play Option */}
+        <DailyQuestHero />
 
-        {/* Scholar Rank / Level Progress */}
-        <ScholarRankCard />
+        {/* Scholar Progress & Stats Dashboard */}
+        <ScholarDashboardCard />
 
-        {/* Quick Stats Overview */}
-        <StatsBar />
+        {/* Nigerian Cultural Trivia Spotlight ("Did You Know?") */}
+        <NaijaSpotlightCard />
 
-        {/* Instant Arcade Play Hero */}
-        <QuickPlayHero />
-
-        {/* Daily Challenge Card */}
-        <DailyChallengeBanner />
-
-        {/* Categories Section */}
+        {/* Categories Arena Header */}
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionTitleRow}>
-            <MaterialCommunityIcons name="gamepad-variant" size={20} color={colors.primary} />
+            <MaterialCommunityIcons name="compass-outline" size={20} color={colors.primary} />
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Trivia Categories</Text>
           </View>
-          <Text style={[styles.sectionSubtitle, { color: colors.mutedForeground }]}>
-            {CATEGORY_ORDER.length} Modes Available
-          </Text>
+          <View style={[styles.categoryCountBadge, { backgroundColor: colors.primaryLight }]}>
+            <Text style={[styles.categoryCountText, { color: colors.primary }]}>
+              {CATEGORY_ORDER.length} Main Arenas
+            </Text>
+          </View>
         </View>
 
+        {/* 3 Main Category Cards */}
         {CATEGORY_ORDER.map((cat) => (
-          <CategoryGameCard key={cat} category={cat} />
+          <CategoryCard key={cat} category={cat} />
         ))}
 
-        {/* Power-ups & Lifelines Showcase */}
-        <PowerupsShowcase />
+        {/* Compact Lifelines Guide */}
+        <LifelinesPreview />
       </ScrollView>
     </View>
   );
@@ -605,25 +720,90 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingHorizontal: 20,
-    maxWidth: 640,
+    maxWidth: 620,
     width: "100%",
     alignSelf: "center",
   },
+
+  /* ─────────────────────────────────────────────────────────────
+   * Top Header Styles
+   * ───────────────────────────────────────────────────────────── */
   header: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 16,
   },
-  headerLeft: {
+  headerUserRow: {
+    flexDirection: "row",
+    alignItems: "center",
     flex: 1,
+    marginRight: 12,
+  },
+  avatarWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
     marginRight: 10,
+    position: "relative",
+    borderWidth: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  headerControlsCol: {
-    alignItems: "flex-end",
-    gap: 6,
+  avatarText: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
   },
-  headerSmallControls: {
+  avatarOnlineDot: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
+  },
+  headerNameCol: {
+    flex: 1,
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginBottom: 2,
+  },
+  flagStripeGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 1.5,
+  },
+  flagStripe: {
+    width: 3.5,
+    height: 10,
+    borderRadius: 1,
+  },
+  brandLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1.2,
+  },
+  greetingTitle: {
+    fontSize: 17,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: -0.4,
+  },
+  greetingSubtitle: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+  },
+  headerControlsCluster: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
@@ -631,395 +811,386 @@ const styles = StyleSheet.create({
   musicPill: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 6,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
-    gap: 6,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    gap: 5,
   },
   equalizerBars: {
     flexDirection: "row",
     alignItems: "flex-end",
     gap: 2,
-    height: 16,
-    width: 14,
+    height: 14,
+    width: 12,
     justifyContent: "center",
   },
   eqBar: {
-    width: 3,
+    width: 2.5,
     borderRadius: 1.5,
   },
   musicPillText: {
-    fontSize: 11,
+    fontSize: 10,
     fontFamily: "Inter_700Bold",
   },
-  soundBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  sfxBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  flagBadge: {
+  networkBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    marginBottom: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
   },
-  flagDot: {
-    width: 6,
-    height: 12,
-    borderRadius: 2,
+  networkDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
-  flagText: {
-    fontSize: 11,
+  networkText: {
+    fontSize: 9,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 1.2,
-    marginLeft: 4,
   },
-  greetingText: {
-    fontSize: 22,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: -0.5,
-    marginBottom: 4,
+
+  /* ─────────────────────────────────────────────────────────────
+   * Featured Daily Hero Card Styles
+   * ───────────────────────────────────────────────────────────── */
+  heroCardWrap: {
+    marginBottom: 16,
+    borderRadius: 22,
+    overflow: "hidden",
+    shadowColor: "#145C3A",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 14,
+    elevation: 4,
   },
-  appSubtitle: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    lineHeight: 17,
+  heroGradient: {
+    padding: 20,
+    position: "relative",
   },
-  statusChip: {
+  heroBackgroundCircle: {
+    position: "absolute",
+    right: -30,
+    top: -40,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+  },
+  heroBadgeRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    flexWrap: "wrap",
+    gap: 6,
+    marginBottom: 12,
+  },
+  questPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(253, 230, 138, 0.2)",
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(253, 230, 138, 0.4)",
+  },
+  questPillText: {
+    color: "#FDE68A",
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.8,
+  },
+  xpRewardPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: "rgba(255, 255, 255, 0.15)",
     paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingVertical: 3.5,
+    borderRadius: 12,
+  },
+  xpRewardText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.5,
+  },
+  streakPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: "rgba(229, 163, 59, 0.3)",
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 12,
+  },
+  streakPillText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+  },
+  heroContent: {
+    marginBottom: 16,
+  },
+  heroTitle: {
+    color: "#FFFFFF",
+    fontSize: 21,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: -0.4,
+    marginBottom: 4,
+  },
+  heroSubtitle: {
+    color: "rgba(255, 255, 255, 0.88)",
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 18,
+  },
+  heroActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  heroPrimaryBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 11,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  heroPrimaryBtnText: {
+    color: "#145C3A",
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.2,
+  },
+  heroBtnArrowCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#145C3A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroPrimaryBtnPlayed: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.95)",
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    gap: 8,
+  },
+  heroPrimaryBtnPlayedText: {
+    color: "#145C3A",
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+    flex: 1,
+  },
+  quickSprintBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(255, 255, 255, 0.15)",
+    paddingVertical: 11,
+    paddingHorizontal: 12,
     borderRadius: 16,
     borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.25)",
   },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  quickSprintBtnText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
   },
-  statusText: {
-    fontSize: 10,
-    fontFamily: "Inter_600SemiBold",
-  },
-  scholarCard: {
-    borderRadius: 18,
+
+  /* ─────────────────────────────────────────────────────────────
+   * Scholar Dashboard Card Styles
+   * ───────────────────────────────────────────────────────────── */
+  dashboardCard: {
+    borderRadius: 20,
     borderWidth: 1,
     padding: 16,
-    marginBottom: 14,
+    marginBottom: 16,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 1,
   },
-  scholarTopRow: {
+  rankHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 10,
   },
-  scholarLeft: {
+  rankLeft: {
     flex: 1,
   },
-  scholarLabel: {
+  rankTagLabel: {
     fontSize: 10,
     fontFamily: "Inter_700Bold",
     letterSpacing: 1,
     marginBottom: 2,
   },
-  scholarTitle: {
+  rankTitleText: {
     fontSize: 16,
     fontFamily: "Inter_700Bold",
   },
-  xpCounterBadge: {
+  xpPillWrap: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
-  xpCounterText: {
+  xpPillText: {
     fontSize: 12,
     fontFamily: "Inter_700Bold",
   },
-  scholarProgressTrack: {
-    height: 6,
-    borderRadius: 3,
+  progressTrack: {
+    height: 7,
+    borderRadius: 3.5,
     overflow: "hidden",
     marginBottom: 6,
   },
-  scholarProgressFill: {
+  progressFill: {
     height: "100%",
-    borderRadius: 3,
+    borderRadius: 3.5,
   },
-  scholarProgressFooter: {
+  progressFooter: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  scholarProgressText: {
+  progressSubtext: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
   },
-  quickPlayCard: {
-    borderRadius: 18,
-    padding: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    shadowColor: "#008751",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  quickPlayLeft: {
-    flex: 1,
-    marginRight: 12,
-  },
-  quickPlayBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginBottom: 4,
-  },
-  quickPlayBadgeText: {
-    color: "#FDE68A",
-    fontSize: 10,
+  progressPercent: {
+    fontSize: 11,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 1,
   },
-  quickPlayTitle: {
-    color: "#FFFFFF",
-    fontSize: 17,
-    fontFamily: "Inter_700Bold",
-    marginBottom: 2,
+  dashboardDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 14,
   },
-  quickPlaySubtitle: {
-    color: "rgba(255, 255, 255, 0.85)",
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-  },
-  quickPlayBtnPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    gap: 4,
-  },
-  quickPlayBtnText: {
-    color: "#008751",
-    fontSize: 12,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: 0.5,
-  },
-  statsBar: {
+  statsRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
-    borderRadius: 18,
-    borderWidth: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
   },
-  statItem: {
+  statColumn: {
     alignItems: "center",
     flex: 1,
   },
-  statIconRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 3,
-  },
-  statIconWrap: {
+  statIconBadge: {
     width: 24,
     height: 24,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: 4,
   },
-  statValue: {
-    fontSize: 18,
+  statNumber: {
+    fontSize: 16,
     fontFamily: "Inter_700Bold",
+    marginBottom: 1,
   },
-  statLabel: {
-    fontSize: 11,
+  statCaption: {
+    fontSize: 10,
     fontFamily: "Inter_500Medium",
   },
-  statDivider: {
+  statColDivider: {
     width: 1,
-    height: 28,
+    height: 26,
   },
-  emptyStatsBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: 18,
+
+  /* ─────────────────────────────────────────────────────────────
+   * Nigerian Spotlight Card Styles
+   * ───────────────────────────────────────────────────────────── */
+  spotlightCard: {
+    borderRadius: 20,
     borderWidth: 1,
     padding: 16,
-    marginBottom: 16,
-    gap: 14,
-  },
-  emptyStatsIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emptyStatsContent: {
-    flex: 1,
-  },
-  emptyStatsTitle: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-    marginBottom: 2,
-  },
-  emptyStatsText: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    lineHeight: 16,
-  },
-  dailyWrap: {
     marginBottom: 20,
-  },
-  dailyCardModern: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 1,
   },
-  dailyTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginBottom: 14,
-  },
-  dailyIconModern: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dailyHeaderTexts: {
-    flex: 1,
-  },
-  dailyBadgeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 3,
-  },
-  dailyBadgeText: {
-    fontSize: 10,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: 1,
-  },
-  xpPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  xpText: {
-    fontSize: 10,
-    fontFamily: "Inter_700Bold",
-  },
-  dailyMainTitle: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-  },
-  dailyFooterRow: {
+  spotlightTopRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(150, 150, 150, 0.2)",
-    paddingTop: 12,
+    marginBottom: 10,
   },
-  streakRow: {
+  spotlightTagBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
   },
-  streakTextDark: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
-  },
-  offlineDotText: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
-  },
-  playPillSmall: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    gap: 4,
-  },
-  playPillSmallText: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    fontFamily: "Inter_700Bold",
-  },
-  dailyBannerPlayed: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
-    gap: 14,
-  },
-  dailyIconWrapPlayed: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dailyBody: {
-    flex: 1,
-  },
-  dailyLabelPlayed: {
+  spotlightTagText: {
     fontSize: 10,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 1,
-    marginBottom: 3,
+    letterSpacing: 0.8,
   },
-  dailyTitlePlayed: {
-    fontSize: 14,
+  shuffleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  shuffleBtnText: {
+    fontSize: 11,
     fontFamily: "Inter_600SemiBold",
-    marginBottom: 4,
   },
-  streakText: {
-    fontSize: 12,
+  spotlightFactText: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 19,
+    marginBottom: 10,
+    fontStyle: "italic",
+  },
+  spotlightFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  categoryOriginTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  categoryOriginText: {
+    fontSize: 10,
     fontFamily: "Inter_600SemiBold",
   },
+
+  /* ─────────────────────────────────────────────────────────────
+   * Category Arena Section Styles
+   * ───────────────────────────────────────────────────────────── */
   sectionHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1029,116 +1200,121 @@ const styles = StyleSheet.create({
   sectionTitleRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontFamily: "Inter_700Bold",
     letterSpacing: -0.3,
   },
-  sectionSubtitle: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
+  categoryCountBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
   },
-  gameCard: {
+  categoryCountText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
+  categoryCard: {
     borderRadius: 20,
     borderWidth: 1,
     overflow: "hidden",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
     elevation: 2,
   },
-  gameBannerContainer: {
-    height: 140,
+  categoryBannerWrap: {
+    height: 130,
     width: "100%",
     position: "relative",
     backgroundColor: "#1E293B",
   },
-  gameBannerImage: {
+  categoryBannerImg: {
     width: "100%",
     height: "100%",
   },
-  gameBannerGradient: {
+  categoryBannerGradient: {
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: 0,
     top: 0,
+    bottom: 0,
   },
-  bannerCategoryTag: {
+  categoryBadge: {
     position: "absolute",
     top: 12,
     left: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 10,
   },
-  bannerCategoryTagText: {
+  categoryBadgeText: {
     color: "#FFFFFF",
     fontSize: 10,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
   },
-  bannerHighScorePill: {
+  highScorePill: {
     position: "absolute",
     top: 12,
     right: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(0,0,0,0.65)",
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 12,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: "rgba(245, 158, 11, 0.4)",
   },
-  bannerHighScoreText: {
+  highScoreText: {
     color: "#F59E0B",
     fontSize: 11,
     fontFamily: "Inter_700Bold",
   },
-  gameCardBody: {
+  categoryBody: {
     padding: 16,
   },
-  gameCardHeader: {
+  categoryTitleRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 4,
   },
-  gameCardTitle: {
+  categoryTitle: {
     fontSize: 17,
     fontFamily: "Inter_700Bold",
   },
-  playPillAction: {
+  playPill: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    gap: 2,
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
   },
-  playPillActionText: {
-    fontSize: 11,
+  playPillText: {
+    color: "#FFFFFF",
+    fontSize: 12,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 0.5,
   },
-  gameCardDesc: {
-    fontSize: 13,
+  categoryDesc: {
+    fontSize: 12,
     fontFamily: "Inter_400Regular",
-    lineHeight: 18,
+    lineHeight: 17,
     marginBottom: 12,
   },
-  gameCardFooter: {
+  categoryMetaRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
   },
   metaChip: {
     flexDirection: "row",
@@ -1152,41 +1328,49 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "Inter_500Medium",
   },
-  powerupsCard: {
-    borderRadius: 18,
+
+  /* ─────────────────────────────────────────────────────────────
+   * Lifelines Guide Styles
+   * ───────────────────────────────────────────────────────────── */
+  lifelinesCard: {
+    borderRadius: 20,
     borderWidth: 1,
     padding: 16,
-    marginBottom: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
+    marginBottom: 16,
   },
-  powerupsHeader: {
+  lifelinesHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 10,
+  },
+  lifelinesTitle: {
     fontSize: 10,
     fontFamily: "Inter_700Bold",
     letterSpacing: 1,
-    marginBottom: 10,
   },
-  powerupsRow: {
+  lifelinesGrid: {
     flexDirection: "row",
-    gap: 12,
+    gap: 10,
   },
-  powerupItem: {
+  lifelineChip: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    padding: 12,
-    borderRadius: 14,
-    gap: 10,
+    padding: 10,
+    borderRadius: 12,
+    gap: 8,
   },
-  powerupName: {
-    fontSize: 13,
+  lifelineTextCol: {
+    flex: 1,
+  },
+  lifelineName: {
+    fontSize: 12,
     fontFamily: "Inter_700Bold",
+    marginBottom: 1,
   },
-  powerupSub: {
-    fontSize: 11,
+  lifelineSub: {
+    fontSize: 10,
     fontFamily: "Inter_400Regular",
   },
 });
