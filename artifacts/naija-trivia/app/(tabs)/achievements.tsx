@@ -155,7 +155,7 @@ export default function AchievementsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Top Header */}
+      {/* Sleek Top Header */}
       <View style={[styles.header, { paddingTop: topPad, borderBottomColor: colors.border }]}>
         <View style={styles.headerTitleRow}>
           <View>
@@ -163,16 +163,25 @@ export default function AchievementsScreen() {
             <Text style={[styles.title, { color: colors.foreground }]}>Achievements</Text>
           </View>
           <View style={[styles.progressBadge, { backgroundColor: colors.primaryLight }]}>
+            <MaterialCommunityIcons name="shield-star" size={13} color={colors.primary} />
             <Text style={[styles.progressBadgeText, { color: colors.primary }]}>
-              {unlockedCount} / {achievements.length} Unlocked
+              {unlockedCount} / {achievements.length} Badges
             </Text>
           </View>
         </View>
+      </View>
 
-        {/* Global Progress Card */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 90 }]}
+      >
+        {/* Global Progress Card inside ScrollView */}
         <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.summaryTopRow}>
-            <Text style={[styles.summaryTitle, { color: colors.foreground }]}>Overall Mastery</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <MaterialCommunityIcons name="trophy-award" size={20} color={colors.accent} />
+              <Text style={[styles.summaryTitle, { color: colors.foreground }]}>Overall Mastery</Text>
+            </View>
             <Text style={[styles.summaryPercent, { color: colors.primary }]}>{progressPercent}%</Text>
           </View>
           <View style={[styles.progressBarBg, { backgroundColor: colors.muted }]}>
@@ -184,15 +193,10 @@ export default function AchievementsScreen() {
             />
           </View>
           <Text style={[styles.summaryCaption, { color: colors.mutedForeground }]}>
-            Earn XP, scholar titles and badges as you master Nigerian curriculum topics.
+            Earn XP, rare scholar titles and verified cultural badges as you master Nigerian subjects.
           </Text>
         </View>
-      </View>
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 90 }]}
-      >
         <View style={styles.cardsCol}>
           {achievements.map((item) => {
             const current = Math.min(item.currentValue, item.requirement);
@@ -328,8 +332,9 @@ const styles = StyleSheet.create({
   summaryCard: {
     borderRadius: 16,
     borderWidth: 1,
-    padding: 14,
+    padding: 16,
     gap: 8,
+    marginBottom: 16,
   },
   summaryTopRow: {
     flexDirection: "row",

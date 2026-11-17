@@ -1,7 +1,7 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Animated,
@@ -177,6 +177,14 @@ export default function DailyScreen() {
   const dates = getLastNDates(CALENDAR_DAYS);
   const currentQ = questions[currentIndex];
 
+  const categoryCounts = useMemo(() => {
+    return {
+      history: questions.filter((q) => q.category === "history").length,
+      geography: questions.filter((q) => q.category === "geography").length,
+      "current-affairs": questions.filter((q) => q.category === "current-affairs").length,
+    };
+  }, [questions]);
+
   const stopTimer = useCallback(() => {
     if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -316,32 +324,134 @@ export default function DailyScreen() {
             </View>
           )}
 
-          {/* Today's Topics Breakdown */}
-          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
-            TODAY'S QUESTIONS PREVIEW
-          </Text>
-          {questions.map((q, i) => {
-            const catInfo = CATEGORIES[q.category] ?? CATEGORIES.history;
-            return (
-              <View
-                key={q.id}
-                style={[styles.questionPreview, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <View style={[styles.qNumBadge, { backgroundColor: catInfo.color + "18" }]}>
-                  <Text style={[styles.qNumText, { color: catInfo.color }]}>{i + 1}</Text>
-                </View>
-                <View style={styles.qPreviewBody}>
-                  <Text style={[styles.qCatLabel, { color: catInfo.color }]}>{catInfo.label}</Text>
-                  <Text
-                    style={[styles.qPreviewText, { color: isDone ? colors.foreground : colors.mutedForeground }]}
-                    numberOfLines={isDone ? undefined : 2}
-                  >
-                    {isDone ? q.question : "Question hidden until completed"}
+          {/* Today's Curriculum Mix Deck (Before completing) */}
+          {!isDone ? (
+            <View style={[styles.curriculumMixCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.curriculumHeaderRow}>
+                <View>
+                  <Text style={[styles.curriculumTitle, { color: colors.foreground }]}>Today's Curriculum Mix</Text>
+                  <Text style={[styles.curriculumSubtitle, { color: colors.mutedForeground }]}>
+                    20 curriculum-aligned questions refreshed daily
                   </Text>
                 </View>
+                <View style={[styles.curriculumTag, { backgroundColor: colors.primaryLight }]}>
+                  <Text style={[styles.curriculumTagText, { color: colors.primary }]}>DAILY SET</Text>
+                </View>
               </View>
-            );
-          })}
+
+              {/* Topic Breakdown Bars */}
+              <View style={styles.topicRow}>
+                <View style={styles.topicMetaRow}>
+                  <View style={[styles.topicDot, { backgroundColor: "#145C3A" }]} />
+                  <Text style={[styles.topicName, { color: colors.foreground }]}>Nigerian History</Text>
+                  <Text style={[styles.topicCount, { color: colors.mutedForeground }]}>
+                    {categoryCounts.history} Questions
+                  </Text>
+                </View>
+                <View style={[styles.topicTrack, { backgroundColor: colors.muted }]}>
+                  <View
+                    style={[
+                      styles.topicFill,
+                      {
+                        width: `${Math.round((categoryCounts.history / questions.length) * 100)}%`,
+                        backgroundColor: "#145C3A",
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.topicRow}>
+                <View style={styles.topicMetaRow}>
+                  <View style={[styles.topicDot, { backgroundColor: "#3B82F6" }]} />
+                  <Text style={[styles.topicName, { color: colors.foreground }]}>36 States & Geography</Text>
+                  <Text style={[styles.topicCount, { color: colors.mutedForeground }]}>
+                    {categoryCounts.geography} Questions
+                  </Text>
+                </View>
+                <View style={[styles.topicTrack, { backgroundColor: colors.muted }]}>
+                  <View
+                    style={[
+                      styles.topicFill,
+                      {
+                        width: `${Math.round((categoryCounts.geography / questions.length) * 100)}%`,
+                        backgroundColor: "#3B82F6",
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.topicRow}>
+                <View style={styles.topicMetaRow}>
+                  <View style={[styles.topicDot, { backgroundColor: "#F59E0B" }]} />
+                  <Text style={[styles.topicName, { color: colors.foreground }]}>Civic & Current Affairs</Text>
+                  <Text style={[styles.topicCount, { color: colors.mutedForeground }]}>
+                    {categoryCounts["current-affairs"]} Questions
+                  </Text>
+                </View>
+                <View style={[styles.topicTrack, { backgroundColor: colors.muted }]}>
+                  <View
+                    style={[
+                      styles.topicFill,
+                      {
+                        width: `${Math.round((categoryCounts["current-affairs"] / questions.length) * 100)}%`,
+                        backgroundColor: "#F59E0B",
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+
+              {/* Perks Row */}
+              <View style={[styles.perksRow, { borderTopColor: colors.border }]}>
+                <View style={styles.perkItem}>
+                  <MaterialCommunityIcons name="lightning-bolt" size={15} color={colors.accent} />
+                  <Text style={[styles.perkText, { color: colors.foreground }]}>+100 XP Bonus</Text>
+                </View>
+                <View style={[styles.perkDivider, { backgroundColor: colors.border }]} />
+                <View style={styles.perkItem}>
+                  <Feather name="clock" size={13} color={colors.primary} />
+                  <Text style={[styles.perkText, { color: colors.foreground }]}>~5 Mins Time</Text>
+                </View>
+                <View style={[styles.perkDivider, { backgroundColor: colors.border }]} />
+                <View style={styles.perkItem}>
+                  <MaterialCommunityIcons name="fire" size={15} color="#F59E0B" />
+                  <Text style={[styles.perkText, { color: colors.foreground }]}>Streak Multiplier</Text>
+                </View>
+              </View>
+            </View>
+          ) : (
+            <View>
+              <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
+                TODAY'S QUESTIONS REVIEW ({questions.length})
+              </Text>
+              {questions.map((q, i) => {
+                const catInfo = CATEGORIES[q.category] ?? CATEGORIES.history;
+                return (
+                  <View
+                    key={q.id}
+                    style={[styles.questionPreview, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  >
+                    <View style={[styles.qNumBadge, { backgroundColor: catInfo.color + "18" }]}>
+                      <Text style={[styles.qNumText, { color: catInfo.color }]}>{i + 1}</Text>
+                    </View>
+                    <View style={styles.qPreviewBody}>
+                      <Text style={[styles.qCatLabel, { color: catInfo.color }]}>{catInfo.label}</Text>
+                      <Text style={[styles.qPreviewText, { color: colors.foreground }]}>
+                        {q.question}
+                      </Text>
+                      {q.explanation && (
+                        <Text style={[styles.qExplanationSmall, { color: colors.mutedForeground }]}>
+                          💡 {q.explanation}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </ScrollView>
       </View>
     );
@@ -803,6 +913,93 @@ const styles = StyleSheet.create({
   qPreviewBody: { flex: 1 },
   qCatLabel: { fontSize: 11, fontFamily: "Inter_700Bold", marginBottom: 2 },
   qPreviewText: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
+  qExplanationSmall: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 4, lineHeight: 16 },
+
+  /* Curriculum Mix Card */
+  curriculumMixCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 20,
+    gap: 12,
+  },
+  curriculumHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  curriculumTitle: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+  },
+  curriculumSubtitle: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    marginTop: 2,
+  },
+  curriculumTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  curriculumTagText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.5,
+  },
+  topicRow: {
+    gap: 6,
+  },
+  topicMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  topicDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 8,
+  },
+  topicName: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    flex: 1,
+  },
+  topicCount: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+  },
+  topicTrack: {
+    height: 6,
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  topicFill: {
+    height: 6,
+    borderRadius: 3,
+  },
+  perksRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+    paddingTop: 12,
+    borderTopWidth: 1,
+    marginTop: 4,
+  },
+  perkItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  perkText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
+  perkDivider: {
+    width: 1,
+    height: 14,
+  },
 
   /* Quiz HUD */
   quizTopBar: {
