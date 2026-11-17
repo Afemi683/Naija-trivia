@@ -34,7 +34,7 @@ export default function AchievementsScreen() {
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
   const { user } = useAuth();
-  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
+  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
   const { leaderboard, daily } = useGame();
 
   const totalGames = leaderboard.length;
@@ -297,14 +297,14 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
     paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingBottom: 8,
     borderBottomWidth: 1,
   },
   headerTitleRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: 6,
   },
   superTitle: {
     fontSize: 11,

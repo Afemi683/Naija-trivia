@@ -114,7 +114,7 @@ export default function ResultsScreen() {
 
   const info = CATEGORIES[category] ?? CATEGORIES.history;
   const timeSec = Math.round(timeMs / 1000);
-  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
+  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
   const botPad = isWeb ? 24 : insets.bottom;
 
   const grade =

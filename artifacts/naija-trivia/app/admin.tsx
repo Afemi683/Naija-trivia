@@ -254,7 +254,7 @@ export default function AdminScreen() {
 
   // Admin Dashboard Main View (4 Modular Tabs)
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top > 0 ? insets.top : 4 }]}>
+    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top > 0 ? Math.max(4, insets.top - 10) : 4 }]}>
       {/* Top Header */}
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <View style={styles.headerLeft}>

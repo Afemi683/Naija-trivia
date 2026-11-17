@@ -172,7 +172,7 @@ export default function LeaderboardScreen() {
   const [nationalScholars, setNationalScholars] = useState<any[]>([]);
   const [loadingNational, setLoadingNational] = useState(false);
   const isWeb = Platform.OS === "web";
-  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
+  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
   const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
 
   const filtered = filter === ALL ? leaderboard : leaderboard.filter((e) => e.category === filter);
@@ -465,7 +465,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingBottom: 14,
+    paddingBottom: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerTitle: {

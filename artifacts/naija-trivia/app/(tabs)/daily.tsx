@@ -171,7 +171,7 @@ export default function DailyScreen() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cardAnim = useRef(new Animated.Value(0)).current;
 
-  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
+  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
   const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
 
   const dates = getLastNDates(CALENDAR_DAYS);
@@ -577,7 +577,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   topHeader: {
-    marginBottom: 12,
+    marginBottom: 8,
   },
   headerTitle: {
     fontSize: 26,

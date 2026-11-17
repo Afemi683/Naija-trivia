@@ -47,7 +47,7 @@ export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
   const { categories, questions } = useAdmin();
-  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
+  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCat, setSelectedCat] = useState<Category | "all">("all");

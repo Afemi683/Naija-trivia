@@ -402,7 +402,7 @@ export default function QuizScreen() {
 
   const timerColor =
     timeLeft > 7 ? colors.primary : timeLeft > 3 ? colors.accent : colors.wrong;
-  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
+  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
   const botPad = isWeb ? 24 : insets.bottom;
 
   if (!currentQuestion) return null;
@@ -780,7 +780,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 14,
+    marginBottom: 8,
   },
   closeBtn: {
     width: 36,

@@ -665,8 +665,8 @@ export default function HomeScreen() {
   const { user, isGuest } = useAuth();
   const isWeb = Platform.OS === "web";
 
-  // Streamlined top spacing flush with status bar
-  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
+  // Ultra-compact top spacing flush directly beneath the status bar
+  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
   const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
 
   const displayName = user?.name || (isGuest ? "Chief" : "Champion");
@@ -735,18 +735,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: 8,
   },
   headerUserRow: {
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
-    marginRight: 12,
+    marginRight: 10,
   },
   avatarWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
@@ -867,7 +867,7 @@ const styles = StyleSheet.create({
    * Featured Daily Hero Card Styles
    * ───────────────────────────────────────────────────────────── */
   heroCardWrap: {
-    marginBottom: 16,
+    marginBottom: 12,
     borderRadius: 22,
     overflow: "hidden",
     shadowColor: "#145C3A",

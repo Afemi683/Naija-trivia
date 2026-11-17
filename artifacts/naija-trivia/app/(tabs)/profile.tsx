@@ -249,7 +249,7 @@ export default function ProfileScreen() {
   const [editNameInput, setEditNameInput] = useState(user?.name ?? "");
   const [isSavingName, setIsSavingName] = useState(false);
 
-  const topPad = isWeb ? 8 : (insets.top > 0 ? insets.top : 4);
+  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
   const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
 
   const totalGames = leaderboard.length;
