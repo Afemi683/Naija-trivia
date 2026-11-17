@@ -7,9 +7,11 @@ import {
 } from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
-import { Stack, router } from "expo-router";
+import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
+import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -18,11 +20,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { OnboardingModal } from "@/components/OnboardingModal";
-import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { AdminProvider } from "@/context/AdminContext";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { GameProvider, useGame } from "@/context/GameContext";
 import { NetworkProvider, useNetwork } from "@/context/NetworkContext";
-import { ThemeProvider } from "@/context/ThemeContext";
+import { ThemeProvider, useTheme } from "@/context/ThemeContext";
+import { useColors } from "@/hooks/useColors";
 import LoginScreen from "@/app/login";
 
 SplashScreen.preventAutoHideAsync();
@@ -60,8 +63,20 @@ function ReconnectSync() {
   return null;
 }
 
+function AppStatusBar() {
+  const { resolvedScheme } = useTheme();
+
+  return (
+    <StatusBar
+      style={resolvedScheme === "dark" ? "light" : "dark"}
+      animated
+    />
+  );
+}
+
 function RootLayoutNav() {
   const { isLoading, user, isGuest } = useAuth();
+  const colors = useColors();
   const [showOnboarding, setShowOnboarding] = React.useState(false);
 
   useEffect(() => {
@@ -91,7 +106,13 @@ function RootLayoutNav() {
       {!user && !isGuest ? (
         <LoginScreen />
       ) : (
-        <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: "slide_from_right",
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="quiz" options={{ gestureEnabled: false, animation: "slide_from_bottom" }} />
           <Stack.Screen name="results" options={{ gestureEnabled: false, animation: "slide_from_bottom" }} />
@@ -129,6 +150,8 @@ export default function RootLayout() {
                   <AuthProvider>
                     <AdminProvider>
                       <GameProvider>
+                        {/* Status bar dynamically styled to match active color scheme and translucent for edge-to-edge */}
+                        <AppStatusBar />
                         {/* Reconnect sync watcher — needs auth + game context */}
                         <ReconnectSync />
                         {/* Floating offline/online banner — always on top */}

@@ -1,16 +1,19 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
+import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
 import {
   Dimensions,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTheme } from "@/context/ThemeContext";
 import { useColors } from "@/hooks/useColors";
 import soundEffects from "@/services/SoundEffects";
 
@@ -57,6 +60,7 @@ export function OnboardingModal({
 }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { resolvedScheme } = useTheme();
   const [currentSlide, setCurrentSlide] = useState(0);
 
   const slide = SLIDES[currentSlide];
@@ -79,7 +83,10 @@ export function OnboardingModal({
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} animationType="fade" transparent={false}>
+    <Modal visible={visible} animationType="fade" transparent={false} statusBarTranslucent>
+      <StatusBar
+        style={resolvedScheme === "dark" ? "light" : "dark"}
+      />
       <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + 16 }]}>
         {/* Top Header with Skip */}
         <View style={styles.topBar}>

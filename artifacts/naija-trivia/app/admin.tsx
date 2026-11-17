@@ -965,7 +965,7 @@ export default function AdminScreen() {
       </ScrollView>
 
       {/* ===================== BULK IMPORT MODAL ===================== */}
-      <Modal visible={isBulkModalOpen} animationType="slide" transparent>
+      <Modal visible={isBulkModalOpen} animationType="slide" transparent statusBarTranslucent>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.modalHeader}>
@@ -1025,7 +1025,7 @@ export default function AdminScreen() {
       </Modal>
 
       {/* ===================== QUESTION ADD / EDIT MODAL ===================== */}
-      <Modal visible={isQuestionModalOpen} animationType="slide" transparent>
+      <Modal visible={isQuestionModalOpen} animationType="slide" transparent statusBarTranslucent>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.modalHeader}>
@@ -1171,7 +1171,7 @@ export default function AdminScreen() {
       </Modal>
 
       {/* ===================== USER ADD MODAL ===================== */}
-      <Modal visible={isUserModalOpen} animationType="slide" transparent>
+      <Modal visible={isUserModalOpen} animationType="slide" transparent statusBarTranslucent>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.modalHeader}>

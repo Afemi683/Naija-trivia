@@ -324,7 +324,7 @@ export default function ResultsScreen() {
       </ScrollView>
 
       {/* Answer Review Modal */}
-      <Modal visible={isReviewModalOpen} animationType="slide" transparent>
+      <Modal visible={isReviewModalOpen} animationType="slide" transparent statusBarTranslucent>
         <View style={styles.reviewModalOverlay}>
           <View style={[styles.reviewModalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             {/* Header */}

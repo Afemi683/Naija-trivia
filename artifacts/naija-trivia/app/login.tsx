@@ -376,7 +376,7 @@ export default function LoginScreen() {
       </KeyboardAvoidingView>
 
       {/* Forgot Password Modal */}
-      <Modal visible={showForgotModal} transparent animationType="fade">
+      <Modal visible={showForgotModal} transparent animationType="fade" statusBarTranslucent>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.modalHeader}>

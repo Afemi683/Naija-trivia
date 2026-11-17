@@ -299,7 +299,7 @@ export default function ExploreScreen() {
       </ScrollView>
 
       {/* Quiz Setup Modal */}
-      <Modal visible={isSetupOpen} animationType="slide" transparent>
+      <Modal visible={isSetupOpen} animationType="slide" transparent statusBarTranslucent>
         <View style={styles.setupOverlay}>
           <View style={[styles.setupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             {/* Header */}

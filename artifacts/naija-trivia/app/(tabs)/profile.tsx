@@ -642,7 +642,7 @@ export default function ProfileScreen() {
       </ScrollView>
 
       {/* Edit Profile Name Modal */}
-      <Modal visible={isEditNameModalOpen} transparent animationType="fade">
+      <Modal visible={isEditNameModalOpen} transparent animationType="fade" statusBarTranslucent>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.modalHeader}>
