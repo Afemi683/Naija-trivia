@@ -14,8 +14,10 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { OnboardingModal } from "@/components/OnboardingModal";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { AdminProvider } from "@/context/AdminContext";
 import { GameProvider, useGame } from "@/context/GameContext";
@@ -60,6 +62,15 @@ function ReconnectSync() {
 
 function RootLayoutNav() {
   const { isLoading, user, isGuest } = useAuth();
+  const [showOnboarding, setShowOnboarding] = React.useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem("naija_trivia_onboarding_completed_v2").then((val) => {
+      if (!val) {
+        setShowOnboarding(true);
+      }
+    });
+  }, []);
 
   // Navigate to daily screen when user taps a notification
   useEffect(() => {
@@ -71,17 +82,23 @@ function RootLayoutNav() {
 
   if (isLoading) return null;
 
-  if (!user && !isGuest) {
-    return <LoginScreen />;
-  }
-
   return (
-    <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="quiz" options={{ gestureEnabled: false, animation: "slide_from_bottom" }} />
-      <Stack.Screen name="results" options={{ gestureEnabled: false, animation: "slide_from_bottom" }} />
-      <Stack.Screen name="admin" options={{ animation: "slide_from_right" }} />
-    </Stack>
+    <>
+      <OnboardingModal
+        visible={showOnboarding}
+        onComplete={() => setShowOnboarding(false)}
+      />
+      {!user && !isGuest ? (
+        <LoginScreen />
+      ) : (
+        <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="quiz" options={{ gestureEnabled: false, animation: "slide_from_bottom" }} />
+          <Stack.Screen name="results" options={{ gestureEnabled: false, animation: "slide_from_bottom" }} />
+          <Stack.Screen name="admin" options={{ animation: "slide_from_right" }} />
+        </Stack>
+      )}
+    </>
   );
 }
 

@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
@@ -20,7 +21,7 @@ import { useAdmin } from "@/context/AdminContext";
 import { useAuth } from "@/context/AuthContext";
 import { useNetwork } from "@/context/NetworkContext";
 import { getOfflineQuestions } from "@/data/offline-questions";
-import { CATEGORIES, Category, Question, getRandomQuestions } from "@/data/questions";
+import { CATEGORIES, Category, Difficulty, Question, getRandomQuestions } from "@/data/questions";
 import { useColors } from "@/hooks/useColors";
 import { supabase } from "@/lib/supabase";
 import soundEffects from "@/services/SoundEffects";
@@ -109,7 +110,12 @@ function AnswerOption({
 }
 
 export default function QuizScreen() {
-  const { category } = useLocalSearchParams<{ category: Category }>();
+  const { category, count, mode, difficulty } = useLocalSearchParams<{
+    category?: Category;
+    count?: string;
+    mode?: "timed" | "practice";
+    difficulty?: Difficulty | "mixed";
+  }>();
   const { isOnline } = useNetwork();
   const { user, isGuest } = useAuth();
   const { getRandomQuestions: getAdminQuestions, settings } = useAdmin();
@@ -117,13 +123,26 @@ export default function QuizScreen() {
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
 
+  const isPracticeMode = mode === "practice";
   const cat = category ?? "history";
   const catInfo = CATEGORIES[cat] ?? CATEGORIES.history;
-  const timerDuration = settings?.timerSeconds ?? TIMER_SECONDS;
-  const roundQuestionsCount = settings?.questionsPerRound ?? QUESTION_COUNT;
+  const roundQuestionsCount = count ? parseInt(count, 10) : (settings?.questionsPerRound ?? QUESTION_COUNT);
+  const timerDuration = isPracticeMode ? 0 : (settings?.timerSeconds ?? TIMER_SECONDS);
 
   // Supabase RPC Quiz Session tracking
   const sessionIdRef = useRef<string | null>(null);
+
+  // Question Review tracker for post-quiz review screen
+  const reviewItemsRef = useRef<
+    Array<{
+      question: string;
+      options: [string, string, string, string];
+      selectedIndex: number;
+      correctIndex: number;
+      isCorrect: boolean;
+      explanation?: string;
+    }>
+  >([]);
 
   // Online: dynamic pool from admin / custom question bank. Offline: fixed 10-question bank.
   const [questions] = useState<Question[]>(() =>
@@ -152,7 +171,7 @@ export default function QuizScreen() {
         const { data, error } = await supabase.rpc("create_quiz_session", {
           p_category_id: cat,
           p_total_questions: roundQuestionsCount,
-          p_quiz_mode: "timed",
+          p_quiz_mode: isPracticeMode ? "practice" : "timed",
         });
         if (!error && data && isMounted) {
           sessionIdRef.current = (data as any)?.sessionId ?? null;
@@ -165,7 +184,7 @@ export default function QuizScreen() {
     return () => {
       isMounted = false;
     };
-  }, [isOnline, user, isGuest, cat, roundQuestionsCount]);
+  }, [isOnline, user, isGuest, cat, roundQuestionsCount, isPracticeMode]);
 
   useEffect(() => {
     const unsub = soundEffects.subscribe(() => {
@@ -217,6 +236,16 @@ export default function QuizScreen() {
       setSelectedIndex(timedOut ? -1 : idx);
       setAnswerState(isCorrect ? "correct" : "wrong");
 
+      // Save to question review list for post-quiz review screen
+      reviewItemsRef.current.push({
+        question: currentQuestion.question,
+        options: currentQuestion.options as [string, string, string, string],
+        selectedIndex: timedOut ? -1 : idx,
+        correctIndex: currentQuestion.correctIndex,
+        isCorrect,
+        explanation: currentQuestion.explanation,
+      });
+
       // Record answer to server-side session if active
       if (sessionIdRef.current && user && !isGuest) {
         Promise.resolve(
@@ -255,6 +284,12 @@ export default function QuizScreen() {
     if (nextIndex >= questions.length) {
       const elapsed = Date.now() - startTime;
 
+      // Persist review items for Results Screen
+      AsyncStorage.setItem(
+        "naija_trivia_last_quiz_review",
+        JSON.stringify(reviewItemsRef.current)
+      ).catch(() => {});
+
       // Complete session on Supabase server
       if (sessionIdRef.current && user && !isGuest) {
         Promise.resolve(
@@ -279,6 +314,7 @@ export default function QuizScreen() {
           streak: String(maxStreak),
           timeMs: String(elapsed),
           offlineMode: isOnline ? "0" : "1",
+          mode: isPracticeMode ? "practice" : "timed",
         },
       });
     } else {
@@ -289,11 +325,11 @@ export default function QuizScreen() {
       setHiddenOptions([]);
       timerAnim.setValue(1);
     }
-  }, [currentIndex, questions.length, score, maxStreak, cat, startTime, timerAnim, isOnline, timerDuration, user, isGuest]);
+  }, [currentIndex, questions.length, score, maxStreak, cat, startTime, timerAnim, isOnline, timerDuration, user, isGuest, isPracticeMode]);
 
   // Timer countdown
   useEffect(() => {
-    if (answerState !== "unanswered") return;
+    if (answerState !== "unanswered" || isPracticeMode) return;
 
     timerRef.current = setInterval(() => {
       setTimeLeft((prev) => {

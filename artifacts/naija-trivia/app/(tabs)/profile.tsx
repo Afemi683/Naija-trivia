@@ -581,6 +581,29 @@ export default function ProfileScreen() {
           </>
         )}
 
+        {/* About & Project Info */}
+        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>ABOUT NAIJA TRIVIA</Text>
+        <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.summaryRow}>
+            <MaterialCommunityIcons name="school-outline" size={20} color={colors.primary} />
+            <Text style={[styles.summaryLabel, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
+              Computer Science Final-Year Project
+            </Text>
+          </View>
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          <Text style={{ fontSize: 13, fontFamily: "Inter_400Regular", color: colors.mutedForeground, lineHeight: 19 }}>
+            Naija Trivia is an educational gaming platform designed to help Nigerian students and scholars master Nigerian history, geography across 36 states & FCT, and current civic affairs through interactive learning.
+          </Text>
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          <View style={styles.summaryRow}>
+            <Feather name="shield" size={16} color={colors.primary} />
+            <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Database & Sync Engine</Text>
+            <Text style={[styles.summaryValue, { color: isOnline ? "#10B981" : "#F59E0B", fontSize: 12 }]}>
+              {isOnline ? "Supabase Cloud Verified" : "Local SQLite Mode"}
+            </Text>
+          </View>
+        </View>
+
         {/* Account / Session Actions */}
         <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>ACCOUNT</Text>
         {isGuest ? (

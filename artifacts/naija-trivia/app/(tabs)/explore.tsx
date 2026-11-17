@@ -4,6 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -17,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAdmin } from "@/context/AdminContext";
 import { CATEGORIES, Category, Difficulty } from "@/data/questions";
 import { useColors } from "@/hooks/useColors";
+import soundEffects from "@/services/SoundEffects";
 
 const TOPICS_DATA: Record<Category, { title: string; desc: string; count: number }[]> = {
   history: [
@@ -48,6 +50,42 @@ export default function ExploreScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCat, setSelectedCat] = useState<Category | "all">("all");
   const [selectedDiff, setSelectedDiff] = useState<Difficulty | "all">("all");
+
+  // Quiz Setup Modal State
+  const [isSetupOpen, setIsSetupOpen] = useState(false);
+  const [setupCat, setSetupCat] = useState<Category>("history");
+  const [setupTopic, setSetupTopic] = useState<string | null>(null);
+  const [setupDiff, setSetupDiff] = useState<Difficulty | "mixed">("mixed");
+  const [setupCount, setSetupCount] = useState<number>(10);
+  const [setupMode, setSetupMode] = useState<"timed" | "practice">("timed");
+
+  const openSetupForCategory = (catId: Category) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setSetupCat(catId);
+    setSetupTopic(null);
+    setIsSetupOpen(true);
+  };
+
+  const openSetupForTopic = (catId: Category, topicTitle: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSetupCat(catId);
+    setSetupTopic(topicTitle);
+    setIsSetupOpen(true);
+  };
+
+  const handleStartConfiguredQuiz = () => {
+    soundEffects.playTalkingDrum(1.1);
+    setIsSetupOpen(false);
+    router.push({
+      pathname: "/quiz",
+      params: {
+        category: setupCat,
+        difficulty: setupDiff,
+        count: String(setupCount),
+        mode: setupMode,
+      },
+    });
+  };
 
   const activeCategories = useMemo(() => {
     return categories.filter((c) => c.active);
@@ -165,10 +203,7 @@ export default function ExploreScreen() {
                 return (
                   <Pressable
                     key={catMeta.id}
-                    onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                      router.push({ pathname: "/quiz", params: { category: catMeta.id } });
-                    }}
+                    onPress={() => openSetupForCategory(catMeta.id)}
                     style={({ pressed }) => [
                       styles.moduleCard,
                       {
@@ -230,10 +265,7 @@ export default function ExploreScreen() {
               return (
                 <Pressable
                   key={i}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    router.push({ pathname: "/quiz", params: { category: topic.category } });
-                  }}
+                  onPress={() => openSetupForTopic(topic.category, topic.title)}
                   style={({ pressed }) => [
                     styles.topicCard,
                     {
@@ -265,6 +297,155 @@ export default function ExploreScreen() {
           </View>
         </View>
       </ScrollView>
+
+      {/* Quiz Setup Modal */}
+      <Modal visible={isSetupOpen} animationType="slide" transparent>
+        <View style={styles.setupOverlay}>
+          <View style={[styles.setupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            {/* Header */}
+            <View style={styles.setupHeader}>
+              <View>
+                <Text style={[styles.setupTitle, { color: colors.foreground }]}>Configure Quiz</Text>
+                <Text style={[styles.setupSub, { color: colors.mutedForeground }]}>
+                  {setupTopic ? `${setupTopic} (${CATEGORIES[setupCat]?.label})` : CATEGORIES[setupCat]?.label}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setIsSetupOpen(false)}
+                hitSlop={12}
+                style={[styles.closeSetupBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
+              >
+                <Feather name="x" size={18} color={colors.foreground} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
+              {/* Quiz Mode Selector */}
+              <Text style={[styles.setupSectionLabel, { color: colors.mutedForeground }]}>QUIZ MODE</Text>
+              <View style={styles.modeRow}>
+                <Pressable
+                  onPress={() => {
+                    soundEffects.playTick();
+                    setSetupMode("timed");
+                  }}
+                  style={[
+                    styles.modeCard,
+                    {
+                      backgroundColor: setupMode === "timed" ? colors.primary + "18" : colors.background,
+                      borderColor: setupMode === "timed" ? colors.primary : colors.border,
+                      borderWidth: setupMode === "timed" ? 2 : 1,
+                    },
+                  ]}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                    <Feather name="clock" size={16} color={setupMode === "timed" ? colors.primary : colors.mutedForeground} />
+                    <Text style={[styles.modeCardTitle, { color: setupMode === "timed" ? colors.primary : colors.foreground }]}>
+                      Timed Challenge
+                    </Text>
+                  </View>
+                  <Text style={[styles.modeCardDesc, { color: colors.mutedForeground }]}>
+                    15s timer per question, streak multipliers & verified leaderboard ranking.
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    soundEffects.playTick();
+                    setSetupMode("practice");
+                  }}
+                  style={[
+                    styles.modeCard,
+                    {
+                      backgroundColor: setupMode === "practice" ? "#3B82F618" : colors.background,
+                      borderColor: setupMode === "practice" ? "#3B82F6" : colors.border,
+                      borderWidth: setupMode === "practice" ? 2 : 1,
+                    },
+                  ]}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                    <Feather name="book-open" size={16} color={setupMode === "practice" ? "#3B82F6" : colors.mutedForeground} />
+                    <Text style={[styles.modeCardTitle, { color: setupMode === "practice" ? "#3B82F6" : colors.foreground }]}>
+                      Practice Mode
+                    </Text>
+                  </View>
+                  <Text style={[styles.modeCardDesc, { color: colors.mutedForeground }]}>
+                    Untimed exploration with immediate cultural explanations on every answer.
+                  </Text>
+                </Pressable>
+              </View>
+
+              {/* Difficulty Selector */}
+              <Text style={[styles.setupSectionLabel, { color: colors.mutedForeground, marginTop: 14 }]}>DIFFICULTY TIER</Text>
+              <View style={styles.pillsRow}>
+                {(["mixed", "easy", "medium", "hard"] as const).map((d) => {
+                  const active = setupDiff === d;
+                  return (
+                    <Pressable
+                      key={d}
+                      onPress={() => {
+                        soundEffects.playTick();
+                        setSetupDiff(d);
+                      }}
+                      style={[
+                        styles.setupPill,
+                        {
+                          backgroundColor: active ? colors.primary : colors.background,
+                          borderColor: active ? colors.primary : colors.border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.setupPillText, { color: active ? "#FFFFFF" : colors.foreground }]}>
+                        {d.charAt(0).toUpperCase() + d.slice(1)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* Question Count Selector */}
+              <Text style={[styles.setupSectionLabel, { color: colors.mutedForeground, marginTop: 14 }]}>QUESTION COUNT</Text>
+              <View style={styles.pillsRow}>
+                {[5, 10, 15, 20].map((num) => {
+                  const active = setupCount === num;
+                  return (
+                    <Pressable
+                      key={num}
+                      onPress={() => {
+                        soundEffects.playTick();
+                        setSetupCount(num);
+                      }}
+                      style={[
+                        styles.setupPill,
+                        {
+                          backgroundColor: active ? colors.primary : colors.background,
+                          borderColor: active ? colors.primary : colors.border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.setupPillText, { color: active ? "#FFFFFF" : colors.foreground }]}>
+                        {num} Qs
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+
+            {/* Start Button */}
+            <Pressable onPress={handleStartConfiguredQuiz} style={{ marginTop: 16 }}>
+              <LinearGradient
+                colors={["#145C3A", "#238451"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.setupStartBtn}
+              >
+                <Feather name="play" size={18} color="#FFFFFF" />
+                <Text style={styles.setupStartBtnText}>Start Quiz Challenge</Text>
+              </LinearGradient>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -465,5 +646,103 @@ const styles = StyleSheet.create({
   topicQCount: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
+  },
+
+  /* Quiz Setup Modal */
+  setupOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    justifyContent: "flex-end",
+  },
+  setupCard: {
+    width: "100%",
+    maxHeight: "84%",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    padding: 22,
+    paddingBottom: 32,
+  },
+  setupHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(150, 150, 150, 0.2)",
+  },
+  setupTitle: {
+    fontSize: 20,
+    fontFamily: "Inter_700Bold",
+  },
+  setupSub: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    marginTop: 2,
+  },
+  closeSetupBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  setupSectionLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1,
+    marginBottom: 8,
+  },
+  modeRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 6,
+  },
+  modeCard: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  modeCardTitle: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+  },
+  modeCardDesc: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 15,
+  },
+  pillsRow: {
+    flexDirection: "row",
+    gap: 8,
+    flexWrap: "wrap",
+    marginBottom: 6,
+  },
+  setupPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  setupPillText: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+  },
+  setupStartBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 15,
+    borderRadius: 16,
+    gap: 10,
+  },
+  setupStartBtnText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
   },
 });

@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
@@ -6,6 +7,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -47,10 +49,36 @@ export default function ResultsScreen() {
   // Animated Counting Score
   const [displayScore, setDisplayScore] = useState(0);
 
+  // Question Answer Review State
+  const [reviewItems, setReviewItems] = useState<
+    Array<{
+      question: string;
+      options: [string, string, string, string];
+      selectedIndex: number;
+      correctIndex: number;
+      isCorrect: boolean;
+      explanation?: string;
+    }>
+  >([]);
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [reviewIndex, setReviewIndex] = useState(0);
+
   const scaleAnim = useRef(new Animated.Value(0.7)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    // Load last quiz review records
+    AsyncStorage.getItem("naija_trivia_last_quiz_review").then((raw) => {
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setReviewItems(parsed);
+          }
+        } catch {}
+      }
+    });
+
     if (!saved.current) {
       saved.current = true;
       addEntry({ category, score, totalQuestions, streak, date: new Date().toISOString(), timeMs });
@@ -235,6 +263,26 @@ export default function ResultsScreen() {
             </LinearGradient>
           </Pressable>
 
+          {/* Review Answers Button */}
+          {reviewItems.length > 0 && (
+            <Pressable
+              onPress={() => {
+                soundEffects.playTick();
+                setReviewIndex(0);
+                setIsReviewModalOpen(true);
+              }}
+              style={[
+                styles.reviewBtn,
+                { backgroundColor: colors.card, borderColor: colors.primary },
+              ]}
+            >
+              <Feather name="book-open" size={18} color={colors.primary} />
+              <Text style={[styles.reviewBtnText, { color: colors.primary }]}>
+                Review Answers ({reviewItems.length})
+              </Text>
+            </Pressable>
+          )}
+
           <Pressable
             onPress={handleShare}
             style={[styles.shareBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -274,6 +322,168 @@ export default function ResultsScreen() {
           </View>
         </Animated.View>
       </ScrollView>
+
+      {/* Answer Review Modal */}
+      <Modal visible={isReviewModalOpen} animationType="slide" transparent>
+        <View style={styles.reviewModalOverlay}>
+          <View style={[styles.reviewModalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            {/* Header */}
+            <View style={styles.reviewModalHeader}>
+              <View>
+                <Text style={[styles.reviewModalTitle, { color: colors.foreground }]}>
+                  Answer Review
+                </Text>
+                <Text style={[styles.reviewModalSub, { color: colors.mutedForeground }]}>
+                  Question {reviewIndex + 1} of {reviewItems.length}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setIsReviewModalOpen(false)}
+                hitSlop={12}
+                style={[styles.closeReviewBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
+              >
+                <Feather name="x" size={18} color={colors.foreground} />
+              </Pressable>
+            </View>
+
+            {/* Question Details */}
+            <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
+              {reviewItems[reviewIndex] && (
+                <View style={{ gap: 14 }}>
+                  {/* Status Badge */}
+                  <View
+                    style={[
+                      styles.reviewStatusBadge,
+                      {
+                        backgroundColor: reviewItems[reviewIndex].isCorrect ? "#10B98118" : "#EF444418",
+                        borderColor: reviewItems[reviewIndex].isCorrect ? "#10B98140" : "#EF444440",
+                      },
+                    ]}
+                  >
+                    <Feather
+                      name={reviewItems[reviewIndex].isCorrect ? "check-circle" : "x-circle"}
+                      size={15}
+                      color={reviewItems[reviewIndex].isCorrect ? "#10B981" : "#EF4444"}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontFamily: "Inter_700Bold",
+                        color: reviewItems[reviewIndex].isCorrect ? "#10B981" : "#EF4444",
+                      }}
+                    >
+                      {reviewItems[reviewIndex].isCorrect ? "You Answered Correctly (+10 XP)" : "Incorrect Response"}
+                    </Text>
+                  </View>
+
+                  {/* Question Text */}
+                  <Text style={[styles.reviewQText, { color: colors.foreground }]}>
+                    {reviewItems[reviewIndex].question}
+                  </Text>
+
+                  {/* Options List */}
+                  <View style={{ gap: 8 }}>
+                    {reviewItems[reviewIndex].options.map((opt, optIdx) => {
+                      const isChosen = reviewItems[reviewIndex].selectedIndex === optIdx;
+                      const isAnswer = reviewItems[reviewIndex].correctIndex === optIdx;
+                      let bg = colors.background;
+                      let border = colors.border;
+                      let txtColor = colors.foreground;
+
+                      if (isAnswer) {
+                        bg = "#10B98118";
+                        border = "#10B981";
+                        txtColor = "#10B981";
+                      } else if (isChosen && !isAnswer) {
+                        bg = "#EF444418";
+                        border = "#EF4444";
+                        txtColor = "#EF4444";
+                      }
+
+                      return (
+                        <View
+                          key={optIdx}
+                          style={[
+                            styles.reviewOptionRow,
+                            { backgroundColor: bg, borderColor: border, borderWidth: isAnswer || isChosen ? 1.5 : 1 },
+                          ]}
+                        >
+                          <Text style={{ fontWeight: "700", marginRight: 8, color: txtColor }}>
+                            {["A", "B", "C", "D"][optIdx]}.
+                          </Text>
+                          <Text style={{ flex: 1, fontSize: 14, color: txtColor, fontFamily: "Inter_500Medium" }}>
+                            {opt}
+                          </Text>
+                          {isAnswer && <Feather name="check" size={16} color="#10B981" />}
+                          {isChosen && !isAnswer && <Feather name="x" size={16} color="#EF4444" />}
+                        </View>
+                      );
+                    })}
+                  </View>
+
+                  {/* Educational Explanation Box */}
+                  {reviewItems[reviewIndex].explanation && (
+                    <View style={[styles.reviewExpBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                        <MaterialCommunityIcons name="lightbulb-on-outline" size={16} color="#F59E0B" />
+                        <Text style={{ fontSize: 11, fontFamily: "Inter_700Bold", color: "#F59E0B", letterSpacing: 0.5 }}>
+                          EXPLANATION & BACKGROUND
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 13, fontFamily: "Inter_400Regular", color: colors.mutedForeground, lineHeight: 19 }}>
+                        {reviewItems[reviewIndex].explanation}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+            </ScrollView>
+
+            {/* Stepper Footer */}
+            <View style={[styles.reviewModalFooter, { borderTopColor: colors.border }]}>
+              <Pressable
+                onPress={() => setReviewIndex((i) => Math.max(0, i - 1))}
+                disabled={reviewIndex === 0}
+                style={[
+                  styles.reviewStepBtn,
+                  { backgroundColor: colors.background, opacity: reviewIndex === 0 ? 0.35 : 1 },
+                ]}
+              >
+                <Feather name="chevron-left" size={18} color={colors.foreground} />
+                <Text style={{ color: colors.foreground, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>Prev</Text>
+              </Pressable>
+
+              {/* Dot Indicators */}
+              <View style={{ flexDirection: "row", gap: 4, alignItems: "center", maxWidth: 160, flexWrap: "wrap", justifyContent: "center" }}>
+                {reviewItems.map((item, dotIdx) => (
+                  <Pressable
+                    key={dotIdx}
+                    onPress={() => setReviewIndex(dotIdx)}
+                    style={{
+                      width: dotIdx === reviewIndex ? 14 : 6,
+                      height: 6,
+                      borderRadius: 3,
+                      backgroundColor: item.isCorrect ? "#10B981" : "#EF4444",
+                    }}
+                  />
+                ))}
+              </View>
+
+              <Pressable
+                onPress={() => setReviewIndex((i) => Math.min(reviewItems.length - 1, i + 1))}
+                disabled={reviewIndex === reviewItems.length - 1}
+                style={[
+                  styles.reviewStepBtn,
+                  { backgroundColor: colors.background, opacity: reviewIndex === reviewItems.length - 1 ? 0.35 : 1 },
+                ]}
+              >
+                <Text style={{ color: colors.foreground, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>Next</Text>
+                <Feather name="chevron-right" size={18} color={colors.foreground} />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -481,5 +691,105 @@ const styles = StyleSheet.create({
   secondaryBtnText: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
+  },
+
+  /* Review Answers Button & Modal */
+  reviewBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 18,
+    borderWidth: 1.5,
+    paddingVertical: 14,
+    gap: 8,
+  },
+  reviewBtnText: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+  },
+  reviewModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    justifyContent: "flex-end",
+  },
+  reviewModalCard: {
+    width: "100%",
+    maxHeight: "88%",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    padding: 20,
+    paddingBottom: 28,
+  },
+  reviewModalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(150, 150, 150, 0.2)",
+  },
+  reviewModalTitle: {
+    fontSize: 19,
+    fontFamily: "Inter_700Bold",
+  },
+  reviewModalSub: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    marginTop: 2,
+  },
+  closeReviewBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  reviewStatusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignSelf: "flex-start",
+  },
+  reviewQText: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+    lineHeight: 23,
+  },
+  reviewOptionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  reviewExpBox: {
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 6,
+  },
+  reviewModalFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 16,
+    marginTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  reviewStepBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
   },
 });
