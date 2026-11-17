@@ -259,8 +259,8 @@ export default function LeaderboardScreen() {
   const [nationalScholars, setNationalScholars] = useState<any[]>([]);
   const [loadingNational, setLoadingNational] = useState(false);
   const isWeb = Platform.OS === "web";
-  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
-  const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
+  const topPad = 0;
+  const botPad = 14;
 
   const filtered = filter === ALL ? leaderboard : leaderboard.filter((e) => e.category === filter);
 
@@ -457,7 +457,7 @@ export default function LeaderboardScreen() {
           <FlatList
             data={nationalScholars}
             keyExtractor={(item) => item.id}
-            contentContainerStyle={[styles.listContent, { paddingBottom: botPad + 16 }]}
+            contentContainerStyle={[styles.listContent, { paddingBottom: botPad }]}
             showsVerticalScrollIndicator={false}
             ListHeaderComponent={
               nationalScholars.length >= 3 ? (
@@ -518,7 +518,7 @@ export default function LeaderboardScreen() {
         <FlatList
           data={filtered}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={[styles.listContent, { paddingBottom: botPad + 16 }]}
+          contentContainerStyle={[styles.listContent, { paddingBottom: botPad }]}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={filtered.length >= 3 ? <PodiumView entries={filtered} /> : undefined}
           ListEmptyComponent={

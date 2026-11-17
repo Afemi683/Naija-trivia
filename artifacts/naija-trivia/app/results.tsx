@@ -114,8 +114,8 @@ export default function ResultsScreen() {
 
   const info = CATEGORIES[category] ?? CATEGORIES.history;
   const timeSec = Math.round(timeMs / 1000);
-  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
-  const botPad = isWeb ? 24 : insets.bottom;
+  const topPad = 0;
+  const botPad = 14;
 
   const grade =
     percentage === 100
@@ -142,7 +142,7 @@ export default function ResultsScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad, paddingBottom: botPad + 20 },
+          { paddingTop: topPad, paddingBottom: botPad },
         ]}
         showsVerticalScrollIndicator={false}
       >

@@ -8,8 +8,7 @@
     "scheme": "naija-trivia",
     "userInterfaceStyle": "automatic",
     "androidStatusBar": {
-      "backgroundColor": "#00000000",
-      "translucent": true
+      "translucent": false
     },
     "newArchEnabled": true,
     "splash": {

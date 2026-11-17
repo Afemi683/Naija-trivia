@@ -75,8 +75,8 @@ function AppStatusBar() {
     RNStatusBar.setBarStyle(barStyle, true);
 
     if (Platform.OS === "android") {
-      (RNStatusBar as any).setTranslucent?.(true);
-      (RNStatusBar as any).setBackgroundColor?.("transparent", true);
+      (RNStatusBar as any).setTranslucent?.(false);
+      (RNStatusBar as any).setBackgroundColor?.(colors.background, true);
     }
 
     // 2. Set root window decor background on Android

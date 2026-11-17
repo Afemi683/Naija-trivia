@@ -2,6 +2,7 @@ import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import React from "react";
 import { Platform, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 
 function TabIcon({
@@ -32,6 +33,8 @@ function TabIcon({
 
 export default function TabsLayout() {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Platform.OS === "ios" ? Math.max(0, insets.bottom - 12) : 0;
 
   return (
     <Tabs
@@ -41,21 +44,22 @@ export default function TabsLayout() {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
           borderTopWidth: StyleSheet.hairlineWidth,
-          height: Platform.OS === "ios" ? 88 : 68,
-          paddingBottom: Platform.OS === "ios" ? 28 : 10,
-          paddingTop: 8,
-          elevation: 8,
+          height: 52 + bottomInset,
+          paddingBottom: bottomInset > 0 ? bottomInset : 2,
+          paddingTop: 3,
+          elevation: 4,
           shadowColor: "#000",
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.05,
-          shadowRadius: 10,
+          shadowOffset: { width: 0, height: -1 },
+          shadowOpacity: 0.04,
+          shadowRadius: 4,
         },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.mutedForeground,
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontFamily: "Inter_600SemiBold",
-          marginTop: 2,
+          marginTop: 0,
+          marginBottom: 2,
         },
       }}
     >

@@ -402,8 +402,8 @@ export default function QuizScreen() {
 
   const timerColor =
     timeLeft > 7 ? colors.primary : timeLeft > 3 ? colors.accent : colors.wrong;
-  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
-  const botPad = isWeb ? 24 : insets.bottom;
+  const topPad = 0;
+  const botPad = 12;
 
   if (!currentQuestion) return null;
 
@@ -412,7 +412,7 @@ export default function QuizScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad, paddingBottom: botPad + 20 },
+          { paddingTop: topPad, paddingBottom: botPad },
         ]}
         showsVerticalScrollIndicator={false}
       >

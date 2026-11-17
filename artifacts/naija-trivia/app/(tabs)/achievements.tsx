@@ -34,7 +34,7 @@ export default function AchievementsScreen() {
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
   const { user } = useAuth();
-  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
+  const topPad = 0;
   const { leaderboard, daily } = useGame();
 
   const totalGames = leaderboard.length;
@@ -173,7 +173,7 @@ export default function AchievementsScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 90 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 16 }]}
       >
         {/* Global Progress Card inside ScrollView */}
         <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>

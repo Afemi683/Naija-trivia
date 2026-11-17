@@ -249,8 +249,8 @@ export default function ProfileScreen() {
   const [editNameInput, setEditNameInput] = useState(user?.name ?? "");
   const [isSavingName, setIsSavingName] = useState(false);
 
-  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
-  const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
+  const topPad = 0;
+  const botPad = 14;
 
   const totalGames = leaderboard.length;
   const totalScore = leaderboard.reduce((s, e) => s + e.score, 0);
@@ -304,7 +304,7 @@ export default function ProfileScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad, paddingBottom: botPad + 16 },
+          { paddingTop: topPad, paddingBottom: botPad },
         ]}
         showsVerticalScrollIndicator={false}
       >

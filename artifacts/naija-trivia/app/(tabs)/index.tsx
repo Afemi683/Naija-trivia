@@ -665,9 +665,9 @@ export default function HomeScreen() {
   const { user, isGuest } = useAuth();
   const isWeb = Platform.OS === "web";
 
-  // Ultra-compact top spacing flush directly beneath the status bar
-  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
-  const botPad = (isWeb ? 24 : insets.bottom) + TAB_BAR_H;
+  // Flush top and bottom clearance with zero redundant margin
+  const topPad = 0;
+  const botPad = 14;
 
   const displayName = user?.name || (isGuest ? "Chief" : "Champion");
 
@@ -676,7 +676,7 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: topPad, paddingBottom: botPad + 14 },
+          { paddingTop: topPad, paddingBottom: botPad },
         ]}
         showsVerticalScrollIndicator={false}
       >

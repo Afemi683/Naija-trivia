@@ -434,7 +434,7 @@ export default function AdminScreen() {
     );
   }
 
-  const topPad = isWeb ? 4 : Math.max(4, insets.top - 10);
+  const topPad = 0;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: topPad }]}>
