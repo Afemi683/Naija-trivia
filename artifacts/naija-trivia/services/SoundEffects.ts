@@ -1,9 +1,29 @@
 import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
-import { Audio } from "expo-av";
+import type { Audio as AudioModuleType } from "expo-av";
 import { SOUND_DATA_URIS, SoundKey } from "./SoundAssets";
 
 type AudioListener = () => void;
+
+// Safe dynamic accessor for expo-av to prevent crash when ExponentAV native module is missing (e.g. Expo Go SDK 58)
+let cachedAudioModule: any = undefined;
+
+function getAudioModule(): any {
+  if (cachedAudioModule !== undefined) {
+    return cachedAudioModule;
+  }
+  if (Platform.OS === "web") {
+    cachedAudioModule = null;
+    return null;
+  }
+  try {
+    const av = require("expo-av");
+    cachedAudioModule = av?.Audio ?? null;
+  } catch {
+    cachedAudioModule = null;
+  }
+  return cachedAudioModule;
+}
 
 const NATIVE_SOUND_FILES: Record<SoundKey, any> = {
   bg_music: require("../assets/audio/bg_music.wav"),
@@ -18,7 +38,7 @@ class SoundEffectsService {
   private isSfxMuted: boolean = false;
   private isMusicMuted: boolean = false;
   private isMusicPlaying: boolean = false;
-  private nativeBgSound: Audio.Sound | null = null;
+  private nativeBgSound: AudioModuleType.Sound | null = null;
   private nativeAudioInitialized: boolean = false;
   private bgAudioElement: any = null;
   private audioCache: Partial<Record<SoundKey, any>> = {};
@@ -31,6 +51,9 @@ class SoundEffectsService {
 
   private async initNativeAudio() {
     if (this.nativeAudioInitialized || Platform.OS === "web") return;
+    const Audio = getAudioModule();
+    if (!Audio) return;
+
     try {
       await Audio.setAudioModeAsync({
         playsInSilentModeIOS: true,
@@ -111,21 +134,22 @@ class SoundEffectsService {
     if (this.isSfxMuted) return;
 
     if (Platform.OS !== "web") {
+      const Audio = getAudioModule();
       const file = NATIVE_SOUND_FILES[key];
-      if (file) {
+      if (Audio && file) {
         this.initNativeAudio().catch(() => {});
         Audio.Sound.createAsync(
           file,
           { shouldPlay: true, volume: Math.max(0, Math.min(1, volume)) }
         )
-          .then(({ sound }) => {
-            sound.setOnPlaybackStatusUpdate((status) => {
+          .then(({ sound }: { sound: any }) => {
+            sound.setOnPlaybackStatusUpdate((status: any) => {
               if (status.isLoaded && status.didJustFinish) {
                 sound.unloadAsync().catch(() => {});
               }
             });
           })
-          .catch((err) => {
+          .catch((err: any) => {
             console.warn(`Native sound effect error for [${key}]:`, err);
           });
       }
@@ -188,22 +212,25 @@ class SoundEffectsService {
     this.notify();
 
     if (Platform.OS !== "web") {
-      try {
-        await this.initNativeAudio();
-        if (this.nativeBgSound) {
-          await this.nativeBgSound.setPositionAsync(0);
-          await this.nativeBgSound.setIsLoopingAsync(true);
-          await this.nativeBgSound.setVolumeAsync(0.35);
-          await this.nativeBgSound.playAsync();
-        } else {
-          const { sound } = await Audio.Sound.createAsync(
-            NATIVE_SOUND_FILES.bg_music,
-            { isLooping: true, volume: 0.35, shouldPlay: true }
-          );
-          this.nativeBgSound = sound;
+      const Audio = getAudioModule();
+      if (Audio) {
+        try {
+          await this.initNativeAudio();
+          if (this.nativeBgSound) {
+            await this.nativeBgSound.setPositionAsync(0);
+            await this.nativeBgSound.setIsLoopingAsync(true);
+            await this.nativeBgSound.setVolumeAsync(0.35);
+            await this.nativeBgSound.playAsync();
+          } else {
+            const { sound } = await Audio.Sound.createAsync(
+              NATIVE_SOUND_FILES.bg_music,
+              { isLooping: true, volume: 0.35, shouldPlay: true }
+            );
+            this.nativeBgSound = sound;
+          }
+        } catch (err) {
+          console.warn("Native BGM playback error:", err);
         }
-      } catch (err) {
-        console.warn("Native BGM playback error:", err);
       }
       return;
     }
