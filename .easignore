@@ -1,0 +1,21 @@
+# EAS Build ignore
+node_modules/
+.git/
+.expo/
+.expo-shared/
+dist/
+web-build/
+*.tsbuildinfo
+tmp/
+out-tsc/
+attached_assets/
+*.docx
+*.mp4
+*.mov
+
+artifacts/naija-trivia/dist/
+artifacts/naija-trivia/web-build/
+artifacts/naija-trivia/android/build/
+artifacts/naija-trivia/android/app/build/
+artifacts/naija-trivia/android/.gradle/
+artifacts/naija-trivia/android/.cxx/
