@@ -1,3 +1,4 @@
+import "react-native-gesture-handler";
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -29,7 +30,7 @@ import { ThemeProvider, useTheme } from "@/context/ThemeContext";
 import { useColors } from "@/hooks/useColors";
 import LoginScreen from "@/app/login";
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // expo-notifications is stubbed via metro.config.js in Expo Go (SDK 53+)
 // so this is always safe to call.
@@ -75,8 +76,10 @@ function AppStatusBar() {
     RNStatusBar.setBarStyle(barStyle, true);
 
     if (Platform.OS === "android") {
-      (RNStatusBar as any).setTranslucent?.(false);
-      (RNStatusBar as any).setBackgroundColor?.(colors.background, true);
+      try {
+        (RNStatusBar as any).setTranslucent?.(false);
+        (RNStatusBar as any).setBackgroundColor?.(colors.background, true);
+      } catch {}
     }
 
     // 2. Set root window decor background on Android

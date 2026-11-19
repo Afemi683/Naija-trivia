@@ -1,9 +1,9 @@
 import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
-import type { Audio as AudioModuleType } from "expo-av";
 import { SOUND_DATA_URIS, SoundKey } from "./SoundAssets";
 
 type AudioListener = () => void;
+type AudioModuleType = { Sound: any };
 
 // Safe dynamic accessor for expo-av to prevent crash when ExponentAV native module is missing (e.g. Expo Go SDK 58)
 let cachedAudioModule: any = undefined;
