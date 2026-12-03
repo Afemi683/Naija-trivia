@@ -31,6 +31,7 @@ import {
 } from "@/services/SyncService";
 
 type AdminModularTab = "overview" | "questions" | "categories" | "sync" | "users";
+const QUESTION_PAGE_SIZE = 40;
 
 interface FeedbackNotice {
   type: "success" | "info" | "warning";
@@ -96,6 +97,11 @@ export default function AdminScreen() {
   const [questionSearch, setQuestionSearch] = useState("");
   const [selectedCatFilter, setSelectedCatFilter] = useState<Category | "all">("all");
   const [selectedDiffFilter, setSelectedDiffFilter] = useState<Difficulty | "all">("all");
+  const [visibleQuestionCount, setVisibleQuestionCount] = useState(QUESTION_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleQuestionCount(QUESTION_PAGE_SIZE);
+  }, [activeTab, questionSearch, selectedCatFilter, selectedDiffFilter]);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [isQuestionModalOpen, setIsQuestionModalOpen] = useState(false);
 
@@ -377,6 +383,11 @@ export default function AdminScreen() {
       return true;
     });
   }, [questions, selectedCatFilter, selectedDiffFilter, questionSearch]);
+
+  const visibleQuestions = useMemo(
+    () => filteredQuestions.slice(0, visibleQuestionCount),
+    [filteredQuestions, visibleQuestionCount]
+  );
 
   // Filtered Users
   const filteredUsers = useMemo(() => {
@@ -973,7 +984,7 @@ export default function AdminScreen() {
             {/* Summary Counter Bar (HCI Principle: Feedback & Direct Undo) */}
             <View style={styles.resultsSummaryRow}>
               <Text style={[styles.resultsSummaryText, { color: colors.mutedForeground }]}>
-                Showing <Text style={{ color: colors.foreground, fontFamily: "Inter_700Bold" }}>{filteredQuestions.length}</Text> of {questions.length} questions
+                Showing <Text style={{ color: colors.foreground, fontFamily: "Inter_700Bold" }}>{visibleQuestions.length}</Text> of {filteredQuestions.length} matching questions
               </Text>
               {(selectedCatFilter !== "all" || selectedDiffFilter !== "all" || questionSearch.length > 0) && (
                 <Pressable
@@ -1010,7 +1021,7 @@ export default function AdminScreen() {
                   </Pressable>
                 </View>
               ) : (
-                filteredQuestions.map((q, idx) => {
+                visibleQuestions.map((q, idx) => {
                   const catMeta = categories.find((c) => c.id === q.category);
                   return (
                     <View
@@ -1143,6 +1154,20 @@ export default function AdminScreen() {
                     </View>
                   );
                 })
+              )}
+              {visibleQuestions.length < filteredQuestions.length && (
+                <Pressable
+                  onPress={() =>
+                    setVisibleQuestionCount((count) =>
+                      Math.min(count + QUESTION_PAGE_SIZE, filteredQuestions.length)
+                    )
+                  }
+                  style={[styles.loadMoreQuestionsButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+                >
+                  <Text style={[styles.loadMoreQuestionsText, { color: colors.primary }]}>
+                    Load {Math.min(QUESTION_PAGE_SIZE, filteredQuestions.length - visibleQuestions.length)} more questions
+                  </Text>
+                </Pressable>
               )}
             </View>
           </View>
@@ -2693,6 +2718,16 @@ const styles = StyleSheet.create({
   questionList: {
     gap: 12,
     marginTop: 6,
+  },
+  loadMoreQuestionsButton: {
+    alignItems: "center",
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 12,
+  },
+  loadMoreQuestionsText: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
   },
   questionCard: {
     borderRadius: 14,
